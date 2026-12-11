@@ -20,8 +20,8 @@ const furniture = [
 
 const stops = [
   {
-    eye: scenePoint(-.00, -5.50, 1.66),
-    look: scenePoint(-.24, 2.50, 2.63),
+    eye: scenePoint(.40, -5.92, 1.66),
+    look: scenePoint(.66, 2.50, 2.56),
     next: scenePoint(-2.38, -1.83, 1.27),
     label: '走近楼梯',
   },
@@ -46,7 +46,7 @@ const stops = [
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#151d23');
-const camera = new THREE.PerspectiveCamera(55, 1, .04, 28);
+const camera = new THREE.PerspectiveCamera(56, 1, .04, 85);
 const aim = stops[0].look.clone();
 camera.position.copy(stops[0].eye);
 camera.lookAt(aim);
@@ -67,70 +67,14 @@ let lastFrame;
 let walk;
 let pulling;
 let drag;
+let updateRoomLighting;
 
 function setSize() {
   const { clientWidth: width, clientHeight: height } = view;
   camera.aspect = width / height;
-  camera.fov = width < 650 ? 83 : 55;
+  camera.fov = width < 650 ? 83 : 56;
   camera.updateProjectionMatrix();
   renderer.setSize(width, height);
-}
-
-function createRug() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 608;
-  const context = canvas.getContext('2d');
-  const width = canvas.width;
-  const height = canvas.height;
-  context.fillStyle = '#58372e';
-  context.fillRect(0, 0, width, height);
-  for (let i = 0; i < 60000; i += 1) {
-    const x = Math.sin(i * 531.3) * (width * .5) + width * .5;
-    const y = Math.cos(i * 119.7) * (height * .5) + height * .5;
-    context.fillStyle = i % 2 === 0 ? '#c38c5e25' : '#28191a22';
-    context.fillRect(x, y, 2, 1);
-  }
-  context.strokeStyle = '#ae8b60';
-  for (const offset of [9, 17, 33, 42, 52]) {
-    context.lineWidth = offset === 33 ? 4 : 2;
-    context.strokeRect(offset, offset, width - 2 * offset, height - 2 * offset);
-  }
-  function diamond(x, y, radius, color) {
-    context.strokeStyle = color;
-    context.beginPath();
-    context.moveTo(x, y - radius);
-    context.lineTo(x + radius * .72, y);
-    context.lineTo(x, y + radius);
-    context.lineTo(x - radius * .72, y);
-    context.closePath();
-    context.stroke();
-  }
-  context.lineWidth = 2;
-  for (let i = 26; i < width - 17; i += 18) {
-    diamond(i, 25, 7, '#b08c63');
-    diamond(i, height - 25, 7, '#b08c63');
-  }
-  for (let i = 44; i < height - 36; i += 18) {
-    diamond(25, i, 7, '#b08c63');
-    diamond(width - 25, i, 7, '#b08c63');
-  }
-  for (let y = 91; y < height - 57; y += 58) {
-    for (let x = 84; x < width - 60; x += 58) {
-      diamond(x, y, 22, '#ad88614d');
-      diamond(x, y, 9, '#d4ad766e');
-    }
-  }
-  for (const radius of [115, 99, 78, 58, 34, 13]) {
-    diamond(width / 2, height / 2, radius, '#c5a170');
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.flipY = false;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.offset.set(.3814, -.2678);
-  texture.repeat.set(1 / 3.71, 1 / 4.35);
-  texture.anisotropy = 8;
-  return texture;
 }
 
 function addRain() {
@@ -141,14 +85,14 @@ function addRain() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   }
-  for (const center of [-2.585, .895]) {
-    for (let index = 0; index < 84; index += 1) {
-      const depth = center + (sample() - .5) * 1.76;
-      const edge = sample() * .11 + .05;
-      const phase = sample();
-      positions.push(4.19, .91, -depth, 4.19, .91 - edge, -depth - .014);
-      phases.push(phase, phase);
-    }
+  // The east wall and the modeled sash occlude a continuous sheet of rain outside.
+  for (let i = 0; i < 370; i += 1) {
+    const depth = sample() * 12 - 6.7;
+    const x = 4.24 + sample() * .9;
+    const edge = sample() * .10 + .065;
+    const phase = sample();
+    positions.push(x, -.35, -depth, x, -.35 - edge, -depth - .009);
+    phases.push(phase, phase);
   }
   const rainGeometry = new THREE.BufferGeometry();
   rainGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -162,9 +106,9 @@ function addRain() {
       uniform float rainTime;
       varying float visibility;
       void main() {
-        float progress = fract(phase + rainTime * (.34 + phase * .21));
+        float progress = fract(phase + rainTime * (.23 + phase * .17));
         vec3 point = position;
-        point.y += (1.0 - progress) * 2.65;
+        point.y += (1.0 - progress) * 6.1;
         visibility = smoothstep(0.0, .15, progress) * (1.0 - smoothstep(.82, 1.0, progress));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(point, 1.0);
       }
@@ -183,30 +127,126 @@ function addRain() {
   scene.add(rain);
 }
 
-function applyMaterials(model, lightMap, textures) {
-  const rug = createRug();
-  const materialTextures = new Map([
-    ['Walnut', textures.walnut], ['Wood recess', textures.walnut], ['Wood molding', textures.walnut],
-    ['Floorboards', textures.floor], ['Plaster', textures.plaster],
-  ]);
+// Distant scenery retains its painted values even when the room lights are on.
+const outdoorDay = new Map([
+  // The sky mesh carries its night gradient as vertex colors. Lift it into daylight.
+  ['Rain sky', new THREE.Color(4.3, 3.6, 2.65)],
+  ['Distant ridge', new THREE.Color('#8198a7')],
+  ['Town facade', new THREE.Color('#79858b')],
+  ['Slate roof', new THREE.Color('#556977')],
+  ['Roof trim', new THREE.Color('#485a65')],
+  ['Town lamplight', new THREE.Color('#8d999c')],
+  ['Town pane', new THREE.Color('#647884')],
+]);
+
+function applyMaterials(model) {
+  const materials = new Map();
   model.traverse(object => {
     if (!object.isMesh) return;
     const material = object.material;
-    const texturePair = materialTextures.get(material.name);
-    if (texturePair) {
-      [material.map, material.normalMap] = texturePair;
-      const strength = material.name === 'Plaster' ? .41 : .32;
-      material.normalScale.set(strength, strength);
-      material.color.lerp(new THREE.Color('#ffffff'), .59);
+    if (outdoorDay.has(material.name)) {
+      object.material = materials.get(material.name) ?? new THREE.MeshBasicMaterial({
+        color: material.color, vertexColors: object.geometry.hasAttribute('color'),
+        side: THREE.DoubleSide, toneMapped: false,
+      });
+    } else {
+      object.castShadow = true;
+      object.receiveShadow = true;
     }
-    if (material.name === 'Rug') material.map = rug;
-    if (object.geometry.hasAttribute('uv1')) {
-      object.material = material.clone();
-      object.material.lightMap = lightMap;
-      object.material.lightMapIntensity = 1.28;
-    }
-    object.material.needsUpdate = true;
+    materials.set(material.name, object.material);
   });
+  return materials;
+}
+
+function addRoomLights(materials) {
+  const fill = new THREE.HemisphereLight('#f7d9bd', '#96715b', 1.60);
+  const sun = new THREE.DirectionalLight('#fff0d8');
+  sun.target.position.set(0, 2.20, .65);
+  sun.castShadow = true;
+  sun.shadow.autoUpdate = false;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 6, bottom: -6, near: .5, far: 30 });
+  sun.shadow.bias = -.00028;
+  sun.shadow.normalBias = .010;
+
+  const lamplight = new THREE.SpotLight('#ffbf87', 40, 14, .92, .53);
+  lamplight.position.copy(scenePoint(2.95, -2.18, 4.78));
+  lamplight.target.position.copy(scenePoint(-2.33, .62, 1.36));
+  lamplight.castShadow = true;
+  lamplight.shadow.autoUpdate = false;
+  lamplight.shadow.needsUpdate = true;
+  lamplight.shadow.mapSize.set(1024, 1024);
+  lamplight.shadow.camera.near = .45;
+  lamplight.shadow.bias = -.0002;
+  lamplight.shadow.normalBias = .013;
+  scene.add(fill, sun, sun.target, lamplight, lamplight.target);
+  const fixtures = [
+    [-3.93, 3.02, 4, 2.2], [-.01, 3.02, 4, 2.2], [3.94, 3.02, 4, 2.2],
+    [-1.28, 3.07, 1.73, 2.2], [1.29, 3.07, 1.73, 2.2], [3.86, 3.07, 1.73, 2.2],
+    [3.10, -1.25, 1.13, 2.85],
+  ].map(([x, depth, height, power]) => {
+    const light = new THREE.PointLight('#ffbc7e', power, 2.55);
+    light.position.copy(scenePoint(x, depth, height));
+    scene.add(light);
+    return { light, power };
+  });
+
+  const outdoors = [];
+  for (const [name, { color }] of materials) {
+    if (outdoorDay.has(name)) outdoors.push({ color, night: color.clone(), day: outdoorDay.get(name) });
+  }
+  const shade = materials.get('Lampshade');
+  const filament = materials.get('Filament');
+  const nightSky = new THREE.Color('#183d67');
+  const daySky = new THREE.Color('#8fadc4');
+  const nightFill = fill.color.clone();
+  const dayFill = new THREE.Color('#f0e5d7');
+  const lowSun = new THREE.Color('#ffb16d');
+  const highSun = sun.color.clone();
+  const shadeGlow = shade.emissiveIntensity;
+  const filamentGlow = filament.emissiveIntensity;
+  let nextUpdate = 0;
+  let lastSecond;
+  let bookShadowPosition;
+
+  return (now, bookPosition) => {
+    if (bookPosition !== bookShadowPosition) {
+      bookShadowPosition = bookPosition;
+      sun.shadow.needsUpdate = true;
+      lamplight.shadow.needsUpdate = true;
+    }
+    if (now < nextUpdate) return;
+    nextUpdate = now + 1000;
+    const time = new Date();
+    const second = time.getHours() * 3600 + time.getMinutes() * 60 + time.getSeconds();
+    if (second === lastSecond) return;
+    lastSecond = second;
+    const hour = second / 3600;
+    const daylight = THREE.MathUtils.smoothstep(hour, 5.8, 8) *
+      (1 - THREE.MathUtils.smoothstep(hour, 16.3, 18.5));
+    const sunPath = THREE.MathUtils.clamp((hour - 5.8) / 12.7, 0, 1);
+    const arc = Math.sin(sunPath * Math.PI);
+    const indoor = 1 - daylight;
+
+    sun.visible = daylight > 0;
+    sun.intensity = daylight * 2.75;
+    sun.color.copy(lowSun).lerp(highSun, arc);
+    if (sun.visible) {
+      // Keep the light on the window side along the illustrated daylight path.
+      sun.position.set(10, 1.7 + 6.3 * arc, THREE.MathUtils.lerp(6.3, -6.3, sunPath))
+        .add(sun.target.position);
+      sun.shadow.needsUpdate = true;
+    }
+    fill.color.copy(nightFill).lerp(dayFill, daylight);
+    fill.intensity = 1.60 + daylight * .84;
+    scene.background.copy(nightSky).lerp(daySky, daylight);
+    for (const { color, night, day } of outdoors) color.copy(night).lerp(day, daylight);
+    shade.emissiveIntensity = shadeGlow * indoor;
+    filament.emissiveIntensity = filamentGlow * indoor;
+    lamplight.visible = indoor > 0;
+    lamplight.intensity = 40 * indoor;
+    for (const { light, power } of fixtures) light.intensity = power * indoor;
+  };
 }
 
 function setActive(index, destination) {
@@ -405,6 +445,7 @@ function render(now) {
   if (heldKeys.size) advanceKeyboard(seconds);
   if (walk) advanceWalk(now);
   if (pulling) updateBook(now);
+  updateRoomLighting(now, interactiveBook.position.z);
   uniforms.rainTime.value = reduceMotion.matches ? 1 : now * .001;
   renderer.render(scene, camera);
   positionHotspot();
@@ -462,45 +503,21 @@ view.addEventListener('lostpointercapture', () => { drag = undefined; });
 async function start() {
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.55));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.24;
+  renderer.toneMappingExposure = 1.18;
   view.append(renderer.domElement);
   setSize();
   addEventListener('resize', setSize);
 
-  const loader = new THREE.TextureLoader();
-  async function loadTexture(path, { color = true, repeat = false } = {}) {
-    const texture = await loader.loadAsync(assetUrl(path));
-    texture.flipY = false;
-    texture.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    if (repeat) texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    return texture;
-  }
-  const [gltf, lightMap, ...maps] = await Promise.all([
-    new GLTFLoader().loadAsync(assetUrl('room.glb')),
-    loadTexture('lightmap.png'),
-    ...['walnut', 'floor', 'plaster'].flatMap(name => [
-      loadTexture(name + '-diffuse.jpg', { repeat: true }),
-      loadTexture(name + '-nor_gl.jpg', { color: false, repeat: true }),
-    ]),
-  ]);
-  lightMap.channel = 1;
-  applyMaterials(gltf.scene, lightMap, {
-    walnut: maps.slice(0, 2), floor: maps.slice(2, 4), plaster: maps.slice(4, 6),
-  });
+  const gltf = await new GLTFLoader().loadAsync(assetUrl('room.glb'));
+  const materials = applyMaterials(gltf.scene);
   scene.add(gltf.scene);
   interactiveBook = scene.getObjectByName('PullBook');
   if (!interactiveBook) throw new Error('The movable book is missing from the model');
   bookHome = interactiveBook.position.z;
-  const fill = new THREE.HemisphereLight('#e3dbd4', '#523228', .50);
-  scene.add(fill);
-  const cold = new THREE.DirectionalLight('#b0ccff', .32);
-  cold.position.copy(scenePoint(3.8, -.41, 4));
-  scene.add(cold);
-  const shelfLight = new THREE.PointLight('#ffd3a2', 4.0, 5, 2);
-  shelfLight.position.copy(scenePoint(.55, 2.92, 4.2));
-  scene.add(shelfLight);
+  updateRoomLighting = addRoomLights(materials);
   addRain();
   renderer.setAnimationLoop(render);
   status.hidden = true;
