@@ -3,12 +3,20 @@ import { GLTFLoader } from './vendor/examples/jsm/loaders/GLTFLoader.js';
 
 const view = document.querySelector('#view');
 const status = document.querySelector('#status');
+const keyboardHelp = document.querySelector('#keyboard-help');
 const hotspot = document.querySelector('#hotspot');
 const bookAction = document.querySelector('#book-action');
 const route = [...document.querySelectorAll('[data-step]')];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const assetUrl = path => new URL('./assets/' + path, import.meta.url).href;
 const scenePoint = (x, depth, height) => new THREE.Vector3(x, height, -depth);
+
+// Keep these clearances aligned with the staircase, balcony and furniture in build-room.py.
+const stair = { minX: -3.06, maxX: -1.84, start: -1.90, end: -1.90 + 13 * .272, landing: 1.85 };
+const furniture = [
+  { minX: 1.79, maxX: 3.67, minDepth: -2.45, maxDepth: -.62 },
+  { minX: 2.15, maxX: 3.13, minDepth: -3.30, maxDepth: -2.30 },
+];
 
 const stops = [
   {
@@ -44,12 +52,18 @@ camera.position.copy(stops[0].eye);
 camera.lookAt(aim);
 const ray = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
+const heading = new THREE.Vector3();
 const uniforms = { rainTime: { value: 0 } };
+const controlKeys = new Set(['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'i', 'j', 'k', 'l']);
+const heldKeys = new Set();
 let renderer;
 let interactiveBook;
 let bookHome;
 let bookPulled = false;
 let stopIndex = 0;
+let surface = 'lower';
+let roaming = false;
+let lastFrame;
 let walk;
 let pulling;
 let drag;
@@ -205,11 +219,15 @@ function setActive(index, destination) {
 }
 
 function moveTo(index) {
-  if (!interactiveBook || index === stopIndex && !walk) return;
+  if (!interactiveBook || (index === stopIndex && !walk && !roaming)) return;
+  heldKeys.clear();
   if (bookPulled) setBookPulled(false);
-  if (reduceMotion.matches) {
+  // Picking a route stop from a free position recenters the view at that stop.
+  if (reduceMotion.matches || roaming) {
     walk = undefined;
+    roaming = false;
     stopIndex = index;
+    surface = index < 2 ? 'lower' : 'gallery';
     camera.position.copy(stops[index].eye);
     aim.copy(stops[index].look);
     camera.lookAt(aim);
@@ -240,10 +258,10 @@ function advanceWalk(now) {
   const phase = Math.min(1, (now - walk.start) / walk.duration);
   const progress = phase * phase * (3 - 2 * phase);
   camera.position.lerpVectors(walk.from, stop.eye, progress);
-  if ((stopIndex === 1 && index === 2 || stopIndex === 2 && index === 1) && Math.abs(camera.position.x + 2.40) < .10) {
-    const distance = -camera.position.z + 1.90;
-    const ascent = THREE.MathUtils.clamp(distance / (13 * .272), 0, 1);
-    camera.position.y = THREE.MathUtils.lerp(stops[1].eye.y, stops[2].eye.y, ascent);
+  if ((stopIndex === 1 && index === 2) || (stopIndex === 2 && index === 1)) {
+    const depth = -camera.position.z;
+    surface = depth < stair.start ? 'lower' : depth >= stair.landing ? 'gallery' : 'stairs';
+    camera.position.y = stairEyeHeight(depth);
   }
   const bob = Math.sin(progress * 24) * .02 * Math.sin(phase * Math.PI);
   camera.position.y += bob;
@@ -258,6 +276,85 @@ function advanceWalk(now) {
     walk = undefined;
     setActive(stopIndex);
   }
+}
+
+function stairEyeHeight(depth) {
+  const ascent = THREE.MathUtils.clamp((depth - stair.start) / (stair.end - stair.start), 0, 1);
+  return THREE.MathUtils.lerp(stops[1].eye.y, stops[2].eye.y, ascent);
+}
+
+function walkableSurface(x, depth) {
+  const withinStair = x >= stair.minX && x <= stair.maxX;
+  if (surface === 'lower') {
+    if (x < -3.70 || x > 3.73 || depth < -5.96 || depth > 3.21) return;
+    if (depth >= stair.start && depth <= stair.end && x < -1.43) {
+      if (withinStair && -camera.position.z < stair.start) return 'stairs';
+      return;
+    }
+    if (furniture.some(bounds => x >= bounds.minX && x <= bounds.maxX &&
+        depth >= bounds.minDepth && depth <= bounds.maxDepth)) return;
+    return 'lower';
+  }
+  if (surface === 'stairs' && depth < stair.start) return 'lower';
+  if (depth >= stair.landing) {
+    if (x >= -3.70 && x <= 3.70 && depth <= 3.21) return 'gallery';
+    return;
+  }
+  if (withinStair && (surface === 'stairs' || depth >= stair.end)) return 'stairs';
+}
+
+function moveOnSurface(dx, depthChange) {
+  const position = camera.position;
+  const next = walkableSurface(position.x + dx, -position.z + depthChange);
+  if (!next) return false;
+  surface = next;
+  position.x += dx;
+  position.z -= depthChange;
+  position.y = next === 'stairs' ? stairEyeHeight(-position.z) : stops[next === 'lower' ? 0 : 2].eye.y;
+  return true;
+}
+
+function lookInDirection(yaw, pitch) {
+  aim.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
+    .multiplyScalar(4).add(camera.position);
+  camera.lookAt(aim);
+}
+
+function updateNearbyStop(force = false) {
+  const nearby = stops.findIndex(stop => camera.position.distanceToSquared(stop.eye) < 1.1 ** 2);
+  if (!force && nearby === stopIndex) return;
+  stopIndex = nearby;
+  if (nearby !== 3 && bookPulled) setBookPulled(false);
+  setActive(nearby);
+}
+
+function advanceKeyboard(seconds) {
+  const forward = Number(heldKeys.has('arrowup')) - Number(heldKeys.has('arrowdown'));
+  const right = Number(heldKeys.has('arrowright')) - Number(heldKeys.has('arrowleft'));
+  const turn = Number(heldKeys.has('j')) - Number(heldKeys.has('l'));
+  const tilt = Number(heldKeys.has('i')) - Number(heldKeys.has('k'));
+  if ((!forward && !right && !turn && !tilt) || seconds <= 0) return;
+
+  if (walk) {
+    walk = undefined;
+    roaming = true;
+    updateNearbyStop(true);
+  }
+  camera.getWorldDirection(heading);
+  const yaw = Math.atan2(-heading.x, -heading.z) + turn * seconds * 1.6;
+  const pitch = THREE.MathUtils.clamp(Math.asin(heading.y) + tilt * seconds * 1.3, -.92, .84);
+  if (forward || right) {
+    const distance = seconds * 1.85 / Math.hypot(forward, right);
+    const dx = (right * Math.cos(yaw) - forward * Math.sin(yaw)) * distance;
+    const depthChange = (forward * Math.cos(yaw) + right * Math.sin(yaw)) * distance;
+    const movedSideways = Math.abs(dx) > .000001 && moveOnSurface(dx, 0);
+    const movedAlongDepth = Math.abs(depthChange) > .000001 && moveOnSurface(0, depthChange);
+    if (movedSideways || movedAlongDepth) {
+      roaming = true;
+      updateNearbyStop();
+    }
+  }
+  lookInDirection(yaw, pitch);
 }
 
 function setBookPulled(pulled) {
@@ -283,7 +380,7 @@ function updateBook(now) {
 }
 
 function positionHotspot() {
-  if (walk || !interactiveBook || drag?.moved || pulling) {
+  if (walk || stopIndex < 0 || !interactiveBook || drag?.moved || pulling) {
     hotspot.hidden = true;
     return;
   }
@@ -303,6 +400,9 @@ function positionHotspot() {
 }
 
 function render(now) {
+  const seconds = Math.min((now - (lastFrame ?? now)) / 1000, .05);
+  lastFrame = now;
+  if (heldKeys.size) advanceKeyboard(seconds);
   if (walk) advanceWalk(now);
   if (pulling) updateBook(now);
   uniforms.rainTime.value = reduceMotion.matches ? 1 : now * .001;
@@ -310,16 +410,30 @@ function render(now) {
   positionHotspot();
 }
 
-hotspot.addEventListener('click', () => stopIndex < 3 ? moveTo(stopIndex + 1) : toggleBook());
+hotspot.addEventListener('click', () => {
+  if (stopIndex === 3) toggleBook();
+  else if (stopIndex >= 0) moveTo(stopIndex + 1);
+});
 route.forEach((button, index) => button.addEventListener('click', () => moveTo(index)));
 bookAction.addEventListener('click', toggleBook);
 addEventListener('keydown', event => {
   if (event.key === 'Escape' && bookPulled) setBookPulled(false);
+  const key = event.key.toLowerCase();
+  if (!interactiveBook || !controlKeys.has(key) || event.altKey || event.ctrlKey || event.metaKey ||
+      event.defaultPrevented || event.target.closest?.('input, textarea, select') || event.target.isContentEditable) return;
+  event.preventDefault();
+  if (event.repeat || heldKeys.has(key)) return;
+  keyboardHelp.parentElement.setAttribute('data-keyboard', '');
+  heldKeys.add(key);
+  advanceKeyboard(1 / 60);
 });
+addEventListener('keyup', event => { heldKeys.delete(event.key.toLowerCase()); });
+addEventListener('blur', () => { heldKeys.clear(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) heldKeys.clear(); });
 view.addEventListener('pointerdown', event => {
   if (walk || !interactiveBook || !event.isPrimary || event.button !== 0) return;
   drag = { x: event.clientX, y: event.clientY, moved: false };
-  const heading = camera.getWorldDirection(new THREE.Vector3());
+  camera.getWorldDirection(heading);
   drag.yaw = Math.atan2(-heading.x, -heading.z);
   drag.pitch = Math.asin(heading.y);
   view.setPointerCapture(event.pointerId);
@@ -332,9 +446,7 @@ view.addEventListener('pointermove', event => {
   drag.moved = true;
   const yaw = drag.yaw + dx * .004;
   const pitch = THREE.MathUtils.clamp(drag.pitch + dy * .004, -.92, .84);
-  aim.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
-    .multiplyScalar(4).add(camera.position);
-  camera.lookAt(aim);
+  lookInDirection(yaw, pitch);
 });
 view.addEventListener('pointerup', event => {
   if (drag && !drag.moved && stopIndex === 3) {
@@ -392,6 +504,7 @@ async function start() {
   addRain();
   renderer.setAnimationLoop(render);
   status.hidden = true;
+  keyboardHelp.hidden = false;
 }
 
 start().catch(error => {
