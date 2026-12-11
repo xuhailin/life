@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#171511" />
+    <title>life</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./life/room.css" />
+    <script type="importmap">
+      { "imports": { "three": "./life/vendor/build/three.module.min.js" } }
+    </script>
+    <script type="module" src="./life/room.js"></script>
+  </head>
+  <body>
+    <main class="room" aria-label="life">
+      <div id="view" class="view" aria-hidden="true"></div>
+      <p id="status" class="status" role="status" aria-label="正在打开书房"></p>
+      <a class="archive-entry" href="https://xuhailin.github.io/ui-ued-coach/" aria-label="打开灵感图录">
+        <span aria-hidden="true"></span>
+      </a>
+      <button id="hotspot" class="hotspot" type="button" aria-label="走近楼梯" hidden>
+        <span aria-hidden="true"></span>
+      </button>
+      <nav class="route" aria-label="书房路线">
+        <button type="button" data-step="0" aria-label="门口" aria-current="step"></button>
+        <button type="button" data-step="1" aria-label="楼梯"></button>
+        <button type="button" data-step="2" aria-label="上层"></button>
+        <button type="button" data-step="3" aria-label="书墙"></button>
+      </nav>
+      <button class="book-action" id="book-action" type="button" aria-label="抽出或放回这本书" aria-pressed="false" hidden>
+        <span aria-hidden="true"></span>
+      </button>
+    </main>
+  </body>
+</html>
