@@ -3,3 +3,4 @@ __pycache__/
 *.blend
 *.blend[0-9]
 build-room.log
+/docs/life/local-home

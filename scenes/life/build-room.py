@@ -170,7 +170,7 @@ for column in range(20):
             floor_shades[(column + row * 2) % len(floor_shades)])
 box("Ceiling", (0,-.7,5.78), (8.2,11.2,.16), ceiling)
 box("West wall", (-4.10,-.7,2.83), (.19,11.2,5.75), plaster)
-box("North wall", (0,4.77,2.82), (8.3,.2,5.75), plaster)
+box("North wall below the library", (0,4.77,1.10), (8.3,.2,2.20), plaster)
 box("South wall", (0,-6.25,2.84), (8.3,.17,5.75), plaster)
 
 for x in (-3.99, 3.99):
@@ -178,6 +178,7 @@ for x in (-3.99, 3.99):
     box("Side cornice", (x,-.7,5.50), (.18,11.1,.19), trim, .018)
 for y in (-6.12, 4.63):
     box("End baseboard", (0,y,.115), (8.0,.12,.23), trim, .008)
+for y in (-6.12, 9.39):
     box("End cornice", (0,y,5.50), (8.0,.18,.19), trim, .018)
 
 for y in (-4.75,-2.90,-1.05,.80,2.65,4.49):
@@ -339,6 +340,32 @@ for i in range(count):
 box("Upper gallery floor", (0,2.57,upper-.105), (7.94,1.88,.207), floor, .012)
 box("Gallery fascia", (0,1.62,upper-.120), (8.0,.185,.26), walnut, .018)
 box("Gallery apron", (0,1.52,upper-.295), (7.93,.095,.095), trim, .013)
+
+# Continue the upper floor behind the original arcade. At the far end, the
+# opening meets the bedroom module at its door origin (-3.20, 9.49, upper).
+box("Library subfloor", (0,6.495,upper-.106), (8.17,5.99,.17), dark)
+for i in range(20):
+    x = -3.895 + i*.41
+    joints = (3.51, 4.40 + i % 3 * .36, 6.35 + i % 3 * .36, 8.24 + i % 3 * .24, 9.49)
+    for j, (near, far) in enumerate(zip(joints, joints[1:])):
+        box("Library floorboard", (x,(near+far)/2,upper-.012), (.404,far-near-.007,.024),
+            floor_shades[(i+j*2) % len(floor_shades)], .002)
+box("Library ceiling", (0,7.17,5.78), (8.38,4.56,.16), ceiling)
+for x in (-4.10, 4.10):
+    box("Library side wall", (x,7.17,4.02), (.19,4.66,3.38), plaster)
+    box("Library side molding", (math.copysign(3.978,x),7.17,upper+.10), (.099,4.56,.20), trim, .01)
+for lo, hi in ((-4.20,-3.80),(-2.60,4.20)):
+    box("Library end wall", ((lo+hi)/2,9.51,4.025), (hi-lo,.18,3.37), plaster)
+box("Library doorway header", (-3.20,9.51,5.115), (1.2,.18,1.19), plaster)
+for y in (5.24,7.45,9.31):
+    box("Library ceiling joist", (0,y,5.60), (8.12,.19,.26), dark, .012)
+for y in (5.13,7.52):
+    cylinder("Library pendant stem", (-.65,y,5.43), .024,.55,gold)
+    bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=.23, radius2=.119, depth=.21,
+                                    location=(-.65,y,5.12))
+    place(bpy.context.object,"Library pendant shade",trim)
+    cylinder("Library pendant diffuser", (-.65,y,5.018), .208,.022,lampshade,24)
+    area("Library pendant pool", (-.65,y,4.99), (-.65,y,upper), "ffdaaa", 118, 1.2)
 for x in (-3.28,-1.62):
     for i in range(0,count,2):
         y = start + (i+.5)*tread
@@ -382,8 +409,7 @@ def add_book(x, y, z, w, h, depth, mat, selected=False):
             part.location -= book_parent.location
 
 
-def bookcase(x, base, height, arched=False, selection=False):
-    y = 3.82
+def bookcase(x, base, height, arched=False, selection=False, y=3.82):
     width = 1.25
     top = base+height
     box("Bookcase recess", (x,y+.30,base+height/2), (width,.055,height), dark)
@@ -413,9 +439,28 @@ def bookcase(x, base, height, arched=False, selection=False):
 
 
 for x in (-3.21,-1.93,-.65,.63,1.91,3.19):
-    bookcase(x,upper,2.70,True,x==.63)
+    if x != -.65:
+        bookcase(x,upper,2.70,True,x==.63)
 for x in (-1.91,.65,1.93,3.21):
     bookcase(x,.03,2.15)
+
+# Frame the aisle in the same molding as the original book wall.
+passage_x = -.65
+for x in (passage_x-.624, passage_x+.624):
+    box("Aisle jamb", (x,3.69,upper+1.05), (.105,.61,2.10), trim, .012)
+arch("Aisle arch", "y", passage_x, upper+2.08, .57,.12,3.438,4.04,trim)
+arch("Aisle arch bead", "y", passage_x, upper+2.08, .588,.023,3.409,3.447,gold)
+box("Aisle cornice", (passage_x,3.79,upper+2.78), (1.37,.74,.13), trim, .012)
+box("Aisle oak threshold", (passage_x,3.78,upper+.008), (1.11,.66,.018), walnut, .006)
+
+# Rows two and three flank the main aisle. Row three reserves its left bay for the bedroom.
+for x in (-3.21,-1.93,.63,1.91,3.19):
+    bookcase(x,upper,2.30,y=6.55)
+    box("Paneled bookcase back", (x,6.894,upper+1.16), (1.12,.046,2.10), walnut, .014)
+    for z in (upper+.65,upper+1.63):
+        box("Bookcase back inset", (x,6.921,z), (.91,.028,.79), trim, .014)
+for x in (-1.93,-.65,.63,1.91,3.19):
+    bookcase(x,upper,2.42,True,y=9.05)
 
 # A narrow glazed door occupies one bay under the gallery.
 door_x = -.63
@@ -524,10 +569,8 @@ bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE / "Reading room - illustrated.bl
 bpy.ops.object.select_all(action="DESELECT")
 for obj in static_objects:
     obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-    for modifier in tuple(obj.modifiers):
-        bpy.ops.object.modifier_apply(modifier=modifier.name)
 bpy.context.view_layer.objects.active = static_objects[0]
+bpy.ops.object.convert(target="MESH")
 bpy.ops.object.join()
 room = bpy.context.object
 room.name = "Reading room"

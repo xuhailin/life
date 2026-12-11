@@ -1,10 +1,10 @@
-"""Five wooden pieces for the illustrated storeroom. Dimensions are in metres."""
+"""Wooden pieces for the illustrated storeroom. Dimensions are in metres."""
 
-from math import cos, pi, radians, sin
+from math import copysign, cos, pi, radians, sin
 
 from mathutils import Matrix
 
-from craft import bar, box, ellipsoid, lathe, ring, rod
+from craft import bar, box, ellipsoid, lathe, material, ring, rod
 
 
 def reading_stool():
@@ -189,10 +189,49 @@ def rain_clock():
     ellipsoid("Pendulum bob", (-.012, -.007, .073), (.025, .010, .032), "brass")
 
 
+def tatami_window_seat():
+    # Floor centre is the origin, so the original bedroom seat can be placed anywhere.
+    edge = material("Bedroom putty trim", "c9c3b8", .84)
+    pine = material("Bedroom painted wood", "eae7e0", .76)
+    straw = material("Tatami unbleached straw", "cdc8aa", .96)
+    weave = material("Tatami warp fibers", "bfb99e", .98)
+    weave["lifeLinework"] = "paint"
+    border = material("Tatami greige fabric binding", "a8a78e", .96)
+    sage = material("Bedroom pale sage", "aab5a6", .95)
+    ink = material("Bedroom slate accent", "637481", .92)
+    cream = material("Bedroom ivory cotton", "f2eee6", .96)
+    amber = material("Bedroom muted ochre", "c3a76e", .91)
+    rust = material("Bedroom muted terracotta", "b97a66", .9)
+
+    box("Tatami recessed toe kick", (0, 0, .046), (1.30, .57, .092), edge, .010)
+    box("Tatami platform", (0, 0, .191), (1.40, .66, .216), pine, .015)
+    box("Tatami mat", (0, 0, .316), (1.368, .634, .044), straw, .008)
+    for side in (-1, 1):
+        box("Tatami stitched edge", (side*.663, 0, .338), (.032, .634, .006), border, .002)
+    for i in range(21):
+        box("Tatami woven row", (0, -.30+i*.030, .339), (1.286, .003, .002), weave)
+    cushion = box("Tatami seat cushion", (-.255, .015, .380), (.455, .408, .082), sage, .036)
+    cushion.rotation_euler.z = -.08
+
+    book_x, book_y = .395, -.020
+    box("Picture book cover", (book_x, book_y, .352), (.33, .232, .023), ink, .006)
+    for side in (-1, 1):
+        page = box("Open picture book page", (book_x+side*.078, book_y, .373),
+                   (.155, .215, .016), cream, .004)
+        page.rotation_euler.y = -side*.11
+    for offset, paint in ((-.078, sage), (.045, amber), (.096, rust)):
+        slope = .11 if offset < 0 else -.11
+        height = .383-(offset-copysign(.078, offset))*sin(slope)
+        mark = box("Picture book illustration", (book_x+offset, book_y+.012, height),
+                   (.039, .074, .003), paint, .001)
+        mark.rotation_euler.y = slope
+
+
 OBJECTS = {
     "reading-stool": reading_stool,
     "letter-chest": letter_chest,
     "book-rest": book_rest,
     "tea-cart": tea_cart,
     "rain-clock": rain_clock,
+    "tatami-window-seat": tatami_window_seat,
 }

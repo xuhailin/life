@@ -1,0 +1,644 @@
+{
+  "schemaVersion": 2,
+  "units": "m",
+  "selectedBedroom": "bedroom-main",
+  "rooms": {
+    "living-dining": {
+      "label": "主客厅 / 客餐厅",
+      "labeledAreaM2": 33.6,
+      "areaNote": "原图客餐厅标注，是否包含走廊未明确；模型将两块地面在走廊口分开。",
+      "polygon": [
+        [
+          2.96,
+          0.12
+        ],
+        [
+          5.767,
+          0.12
+        ],
+        [
+          5.767,
+          3.971
+        ],
+        [
+          4.901,
+          3.971
+        ],
+        [
+          4.901,
+          7.436
+        ],
+        [
+          0.136,
+          7.436
+        ],
+        [
+          0.136,
+          2.398
+        ],
+        [
+          2.96,
+          2.398
+        ]
+      ],
+      "geometryStatus": "inferred"
+    },
+    "corridor": {
+      "label": "卧室过道",
+      "polygon": [
+        [
+          3.906,
+          7.436
+        ],
+        [
+          4.901,
+          7.436
+        ],
+        [
+          4.901,
+          9.233
+        ],
+        [
+          3.906,
+          9.233
+        ]
+      ],
+      "geometryStatus": "inferred"
+    },
+    "bedroom-main": {
+      "label": "主卧",
+      "labeledAreaM2": 14.63,
+      "polygon": [
+        [
+          0.136,
+          7.58
+        ],
+        [
+          3.778,
+          7.58
+        ],
+        [
+          3.778,
+          11.543
+        ],
+        [
+          0.136,
+          11.543
+        ]
+      ],
+      "geometryStatus": "inferred"
+    },
+    "bedroom-secondary": {
+      "label": "次卧",
+      "labeledAreaM2": 9.24,
+      "polygon": [
+        [
+          3.906,
+          9.345
+        ],
+        [
+          4.885,
+          9.345
+        ],
+        [
+          4.885,
+          10.163
+        ],
+        [
+          6.874,
+          10.163
+        ],
+        [
+          6.874,
+          12.987
+        ],
+        [
+          3.906,
+          12.987
+        ]
+      ],
+      "geometryStatus": "inferred"
+    },
+    "kitchen": {
+      "label": "厨房",
+      "labeledAreaM2": 7.91,
+      "polygon": [
+        [
+          5.911,
+          0.12
+        ],
+        [
+          7.949,
+          0.12
+        ],
+        [
+          7.949,
+          3.971
+        ],
+        [
+          5.911,
+          3.971
+        ]
+      ],
+      "geometryStatus": "inferred",
+      "previewAccess": "plan-only"
+    },
+    "balcony-east": {
+      "label": "东阳台",
+      "labeledAreaM2": 9.81,
+      "polygon": [
+        [
+          5.013,
+          4.099
+        ],
+        [
+          7.949,
+          4.099
+        ],
+        [
+          7.949,
+          7.372
+        ],
+        [
+          6.874,
+          7.372
+        ],
+        [
+          6.874,
+          7.436
+        ],
+        [
+          5.013,
+          7.436
+        ]
+      ],
+      "geometryStatus": "inferred"
+    },
+    "bathroom": {
+      "label": "卫生间",
+      "labeledAreaM2": 4.61,
+      "polygon": [
+        [
+          5.013,
+          7.564
+        ],
+        [
+          6.874,
+          7.564
+        ],
+        [
+          6.874,
+          10.035
+        ],
+        [
+          5.013,
+          10.035
+        ]
+      ],
+      "geometryStatus": "inferred"
+    },
+    "balcony-south": {
+      "label": "南阳台",
+      "labeledAreaM2": 4.79,
+      "polygon": [
+        [
+          0.136,
+          11.687
+        ],
+        [
+          3.778,
+          11.687
+        ],
+        [
+          3.778,
+          12.987
+        ],
+        [
+          0.136,
+          12.987
+        ]
+      ],
+      "geometryStatus": "inferred",
+      "previewAccess": "independent-view"
+    }
+  },
+  "navigation": {
+    "bedroomDoor": "door-main",
+    "bedroom": {
+      "eye": [
+        3.38,
+        8.77
+      ],
+      "look": [
+        1.6,
+        10.08
+      ]
+    },
+    "living": {
+      "eye": [
+        4.62,
+        7.24
+      ],
+      "look": [
+        2.4,
+        4.34
+      ]
+    },
+    "route": [
+      [
+        3.38,
+        8.77
+      ],
+      [
+        3.47,
+        8.34
+      ],
+      [
+        4.37,
+        8.34
+      ],
+      [
+        4.37,
+        7.48
+      ],
+      [
+        4.62,
+        7.24
+      ]
+    ],
+    "bathroom": {
+      "eye": [
+        5.25,
+        8.1
+      ],
+      "look": [
+        6.03,
+        9.8
+      ],
+      "lookHeight": 0.91
+    },
+    "balcony-east": {
+      "eye": [
+        5.34,
+        6.52
+      ],
+      "look": [
+        7.23,
+        5.06
+      ],
+      "lookHeight": 1.12
+    },
+    "balcony-south": {
+      "eye": [
+        0.45,
+        12.27
+      ],
+      "look": [
+        3.26,
+        12.42
+      ],
+      "lookHeight": 1.13
+    }
+  },
+  "structure": {
+    "verifiedLoadBearingCount": 0,
+    "surveyStatus": "unverified",
+    "note": "仅有户型示意图，无结构图、现场鉴定或可确认的承重资料。墙段厚度是图上色带的尺度估计，所有墙段的承重属性均待核实。"
+  },
+  "openings": [
+    {
+      "id": "door-main",
+      "rooms": [
+        "bedroom-main",
+        "corridor"
+      ],
+      "a": [
+        3.842,
+        7.853
+      ],
+      "b": [
+        3.842,
+        8.735
+      ],
+      "sill": 0,
+      "head": 2.12,
+      "previewKind": "open-doorway",
+      "passage": [
+        3.746,
+        7.853,
+        3.938,
+        8.735
+      ],
+      "status": "inferred"
+    },
+    {
+      "id": "door-secondary",
+      "rooms": [
+        "bedroom-secondary",
+        "corridor"
+      ],
+      "a": [
+        3.938,
+        9.29
+      ],
+      "b": [
+        4.853,
+        9.29
+      ],
+      "sill": 0,
+      "head": 2.1,
+      "previewKind": "closed-door",
+      "passage": [
+        3.938,
+        9.201,
+        4.853,
+        9.377
+      ],
+      "status": "inferred"
+    },
+    {
+      "id": "corridor-living",
+      "rooms": [
+        "corridor",
+        "living-dining"
+      ],
+      "a": [
+        3.906,
+        7.436
+      ],
+      "b": [
+        4.901,
+        7.436
+      ],
+      "sill": 0,
+      "head": 2.7,
+      "previewKind": "open-passage",
+      "passage": [
+        3.906,
+        7.4,
+        4.901,
+        7.47
+      ],
+      "status": "inferred"
+    },
+    {
+      "id": "south-balcony-main",
+      "rooms": [
+        "bedroom-main",
+        "balcony-south"
+      ],
+      "a": [
+        0.553,
+        11.615
+      ],
+      "b": [
+        2.687,
+        11.615
+      ],
+      "sill": 0.55,
+      "head": 1.77,
+      "previewKind": "low-window",
+      "status": "inferred"
+    },
+    {
+      "id": "secondary-south",
+      "rooms": [
+        "bedroom-secondary",
+        "outside"
+      ],
+      "a": [
+        5.093,
+        13.107
+      ],
+      "b": [
+        6.28,
+        13.107
+      ],
+      "sill": 0.82,
+      "head": 2.08,
+      "previewKind": "window",
+      "status": "inferred"
+    },
+    {
+      "id": "secondary-east",
+      "rooms": [
+        "bedroom-secondary",
+        "outside"
+      ],
+      "a": [
+        6.988,
+        12.024
+      ],
+      "b": [
+        6.988,
+        12.794
+      ],
+      "sill": 0.82,
+      "head": 2.08,
+      "previewKind": "window",
+      "status": "inferred"
+    },
+    {
+      "id": "entry-north",
+      "rooms": [
+        "living-dining",
+        "outside"
+      ],
+      "a": [
+        3.152,
+        0.0
+      ],
+      "b": [
+        4.05,
+        0.0
+      ],
+      "sill": 0,
+      "head": 2.1,
+      "previewKind": "closed-door",
+      "status": "inferred"
+    },
+    {
+      "id": "kitchen-west",
+      "rooms": [
+        "living-dining",
+        "kitchen"
+      ],
+      "a": [
+        5.83,
+        1.516
+      ],
+      "b": [
+        5.83,
+        3.666
+      ],
+      "sill": 0.9,
+      "head": 2.14,
+      "previewKind": "fixed-glazing",
+      "status": "inferred"
+    },
+    {
+      "id": "living-east",
+      "rooms": [
+        "living-dining",
+        "balcony-east"
+      ],
+      "a": [
+        4.949,
+        5.013
+      ],
+      "b": [
+        4.949,
+        7.147
+      ],
+      "sill": 0,
+      "head": 2.14,
+      "previewKind": "sliding-passage",
+      "passage": [
+        4.869,
+        6.08,
+        5.045,
+        7.125
+      ],
+      "status": "inferred"
+    },
+    {
+      "id": "living-niche",
+      "rooms": [
+        "living-dining",
+        "balcony-east"
+      ],
+      "a": [
+        5.139,
+        4.026
+      ],
+      "b": [
+        5.683,
+        4.026
+      ],
+      "sill": 0.9,
+      "head": 2.14,
+      "previewKind": "fixed-glazing",
+      "status": "inferred"
+    },
+    {
+      "id": "bathroom-west",
+      "rooms": [
+        "corridor",
+        "bathroom"
+      ],
+      "a": [
+        4.949,
+        8.245
+      ],
+      "b": [
+        4.949,
+        9.137
+      ],
+      "sill": 0,
+      "head": 2.1,
+      "previewKind": "open-doorway",
+      "passage": [
+        4.869,
+        8.245,
+        5.045,
+        9.137
+      ],
+      "status": "inferred"
+    },
+    {
+      "id": "kitchen-south",
+      "rooms": [
+        "kitchen",
+        "balcony-east"
+      ],
+      "a": [
+        6.312,
+        4.026
+      ],
+      "b": [
+        7.355,
+        4.026
+      ],
+      "sill": 0.9,
+      "head": 2.14,
+      "previewKind": "fixed-glazing",
+      "status": "inferred"
+    },
+    {
+      "id": "balcony-east-outer-east",
+      "rooms": [
+        "balcony-east",
+        "outside"
+      ],
+      "a": [
+        8.069,
+        4.388
+      ],
+      "b": [
+        8.069,
+        7.107
+      ],
+      "sill": 0.78,
+      "head": 2.18,
+      "previewKind": "window",
+      "status": "inferred"
+    },
+    {
+      "id": "balcony-east-outer-south",
+      "rooms": [
+        "balcony-east",
+        "outside"
+      ],
+      "a": [
+        7.291,
+        7.495
+      ],
+      "b": [
+        7.917,
+        7.495
+      ],
+      "sill": 0.78,
+      "head": 2.18,
+      "previewKind": "window",
+      "status": "inferred"
+    },
+    {
+      "id": "bathroom-east",
+      "rooms": [
+        "bathroom",
+        "outside"
+      ],
+      "a": [
+        6.988,
+        8.142
+      ],
+      "b": [
+        6.988,
+        8.912
+      ],
+      "sill": 1.1,
+      "head": 2.1,
+      "previewKind": "window",
+      "status": "inferred"
+    },
+    {
+      "id": "balcony-south-outer-south",
+      "rooms": [
+        "balcony-south",
+        "outside"
+      ],
+      "a": [
+        0.345,
+        13.107
+      ],
+      "b": [
+        2.43,
+        13.107
+      ],
+      "sill": 0.78,
+      "head": 2.18,
+      "previewKind": "window",
+      "status": "inferred"
+    }
+  ]
+}

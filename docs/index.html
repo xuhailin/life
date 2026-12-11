@@ -20,9 +20,38 @@
         <span><kbd>↑↓←→</kbd> 移动</span>
         <span><kbd>I J K L</kbd> 视角</span>
       </p>
+      <button id="clock-action" class="clock-action" type="button" aria-haspopup="dialog" aria-controls="clock-settings" hidden>
+        <time></time>
+      </button>
+      <dialog id="clock-settings" class="clock-settings" aria-labelledby="clock-title">
+        <form>
+          <header>
+            <h2 id="clock-title">书房时钟</h2>
+            <button id="close-clock" type="button" aria-label="关闭时钟设置">×</button>
+          </header>
+          <label for="room-time">场景时间</label>
+          <input id="room-time" type="time" required autofocus />
+          <footer>
+            <button id="clock-now" type="button">跟随本地时间</button>
+            <button class="clock-apply" type="submit">应用</button>
+          </footer>
+        </form>
+      </dialog>
       <a class="archive-entry" href="https://xuhailin.github.io/ui-ued-coach/" aria-label="打开灵感图录">
         <span aria-hidden="true"></span>
       </a>
+      <p id="home-plan-note" hidden></p>
+      <details id="home-navigation" hidden>
+        <summary>房间</summary>
+        <nav aria-label="住宅房间">
+          <button type="button" data-home-spot="bedroom">儿童卧室</button>
+          <button type="button" data-home-spot="living">主客厅</button>
+          <button type="button" data-home-spot="bathroom">卫生间</button>
+          <button type="button" data-home-spot="balcony-east">东阳台</button>
+          <button type="button" data-home-spot="balcony-south">南阳台</button>
+          <a href="./life/home/layout.svg" target="_blank" rel="noopener">看户型和窗位 ↗</a>
+        </nav>
+      </details>
       <button id="hotspot" class="hotspot" type="button" aria-label="走近楼梯" hidden>
         <span aria-hidden="true"></span>
       </button>
@@ -43,13 +72,13 @@
           <select id="model-name" aria-label="选择展品或入口全景"><option value="-1">入口全景</option></select>
           <button id="next-model" type="button" aria-label="下一个模型">›</button>
         </nav>
-        <div class="touch-walk" aria-label="移动">
-          <button type="button" data-walk="arrowup" aria-label="向前走">↑</button>
-          <button type="button" data-walk="arrowleft" aria-label="向左走">←</button>
-          <button type="button" data-walk="arrowdown" aria-label="向后走">↓</button>
-          <button type="button" data-walk="arrowright" aria-label="向右走">→</button>
-        </div>
       </section>
+      <div class="touch-walk" aria-label="移动">
+        <button type="button" data-walk="arrowup" aria-label="向前走">↑</button>
+        <button type="button" data-walk="arrowleft" aria-label="向左走">←</button>
+        <button type="button" data-walk="arrowdown" aria-label="向后走">↓</button>
+        <button type="button" data-walk="arrowright" aria-label="向右走">→</button>
+      </div>
       <dialog id="markets" aria-labelledby="markets-title">
         <div class="market-heading">
           <h2 id="markets-title">日式书房图录</h2>
@@ -96,6 +125,9 @@
         <button type="button" data-step="1" aria-label="楼梯"></button>
         <button type="button" data-step="2" aria-label="上层"></button>
         <button type="button" data-step="3" aria-label="书墙"></button>
+        <button class="route-label" type="button" data-step="4">藏书区</button>
+        <button class="route-label" type="button" data-step="5">儿童卧室</button>
+        <button class="route-label" type="button" data-step="6" hidden>主客厅</button>
       </nav>
       <button class="book-action" id="book-action" type="button" aria-label="抽出或放回这本书" aria-pressed="false" hidden>
         <span aria-hidden="true"></span>

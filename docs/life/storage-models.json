@@ -65,5 +65,10 @@
     "url": "./assets/storage/sofa.glb",
     "width": 2.1,
     "rotation": 180
+  },
+  {
+    "name": "单人榻榻米窗榻",
+    "url": "./assets/storage/originals/tatami-window-seat.glb",
+    "width": 1.4
   }
 ]

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/examples/jsm/loaders/GLTFLoader.js';
+import { clockRadius, createRoomClock } from './room-clock.js';
 import { createDoorPlate, createStorage } from './storage.js';
 import { setupStorageTools } from './storage-tools.js';
 
@@ -14,13 +15,33 @@ const marketDialog = document.querySelector('#markets');
 const marketButton = document.querySelector('#open-markets');
 const leaveButton = document.querySelector('#leave-storage');
 const archiveEntry = document.querySelector('.archive-entry');
+const homePlanNote = document.querySelector('#home-plan-note');
+const homeMenu = document.querySelector('#home-navigation');
+const homeChoices = [...homeMenu.querySelectorAll('[data-home-spot]')];
 const route = [...document.querySelectorAll('[data-step]')];
+const routeKeys = ['entrance', 'stairs', 'gallery', 'book', 'library', 'bedroom', 'living', 'bathroom', 'balcony-east', 'balcony-south'];
+const homeNotes = {
+  living: '客餐厅与过道 · 按户型图估算',
+  bathroom: '卫生间 · 按户型图估算',
+  'balcony-east': '东阳台 · 通行门型待核实',
+  'balcony-south': '南阳台 · 独立查看',
+};
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const assetUrl = path => new URL('./assets/' + path, import.meta.url).href;
 const scenePoint = (x, depth, height) => new THREE.Vector3(x, height, -depth);
 
 // Keep these clearances aligned with the staircase, balcony and furniture in build-room.py.
 const stair = { minX: -3.06, maxX: -1.84, start: -1.90, end: -1.90 + 13 * .272, landing: 1.85 };
+const aisleX = -.65;
+const bedroomDoorX = -3.20;
+const bedroomThreshold = 9.49;
+const upperFloor = 2.34;
+const galleryEyeHeight = 3.99;
+const shelfRows = [
+  [3.26, 4.35, -1.07, -.23],
+  [6.03, 7.10, -1.07, -.23],
+  [8.48, bedroomThreshold, -3.70, -2.73],
+];
 const furniture = [
   { minX: 1.79, maxX: 3.67, minDepth: -2.45, maxDepth: -.62 },
   { minX: 2.15, maxX: 3.13, minDepth: -3.30, maxDepth: -2.30 },
@@ -50,6 +71,18 @@ const stops = [
     look: scenePoint(.66, 3.52, 3.72),
     label: '抽出那本书',
   },
+  {
+    eye: scenePoint(-3.08, 7.55, galleryEyeHeight),
+    look: scenePoint(-2.32, 9.28, 4.06),
+    via: [
+      { eye: scenePoint(aisleX, 2.30, galleryEyeHeight), look: scenePoint(aisleX, 5.25, 3.96) },
+      { eye: scenePoint(aisleX, 7.55, galleryEyeHeight), look: scenePoint(-2.10, 9.08, 3.80) },
+    ],
+  },
+  {
+    eye: scenePoint(bedroomDoorX, bedroomThreshold + .47, galleryEyeHeight),
+    look: scenePoint(bedroomDoorX + 1.30, bedroomThreshold + 3.18, 3.35),
+  },
 ];
 
 const scene = new THREE.Scene();
@@ -75,14 +108,105 @@ let lastFrame;
 let walk;
 let pulling;
 let drag;
-let updateRoomLighting;
+let roomModel;
+let roomClock;
+let roomLighting;
 let storage;
 let resetStorageTools;
 let inStorage = false;
 let storageDoor;
 let entryPlate;
+let bedroom;
+let updateBedroomFittings;
+let home;
+let inHome = false;
 const doorCenter = new THREE.Vector3();
 const doorProjection = new THREE.Vector3();
+const clockProjection = new THREE.Vector3();
+const clockTop = new THREE.Vector3();
+const clockEye = new THREE.Vector3(Infinity, 0, 0);
+const clockSightline = new THREE.Raycaster();
+let clockBlocked;
+
+function pointLight(color, power, distance, position) {
+  const light = new THREE.PointLight(color, power, distance);
+  light.position.copy(position);
+  return light;
+}
+
+function attachBedroom(model) {
+  const room = model.getObjectByName('Bedroom');
+  const sign = room.getObjectByName('BedroomSign');
+  const plate = createDoorPlate('儿童卧室');
+  plate.scale.setScalar(1.32);
+  sign.add(plate);
+  applyMaterials(model);
+  model.position.copy(scenePoint(bedroomDoorX, bedroomThreshold, upperFloor));
+  const windowFill = pointLight('#cedeef', 3.2, 3.3, scenePoint(.54, 4.06, 1.16));
+  room.add(
+    pointLight('#fff3e2', 11.5, 4.8, scenePoint(1.32, 1.88, 2.56)),
+    windowFill,
+  );
+  scene.add(model);
+  updateBedroomFittings = createBedroomFittings(room, scene, windowFill);
+  return room;
+}
+
+function createBedroomFittings(room, interior, windowFill) {
+  const blind = room.getObjectByName('BedroomRomanBlind');
+  const mirror = room.getObjectByName('WardrobeMirrorGlass');
+  const reflect = createMirrorReflection(mirror, interior);
+  return (second, nearMirror) => {
+    const hour = second / 3600;
+    const raised = THREE.MathUtils.smoothstep(hour, 6, 7) * (1 - THREE.MathUtils.smoothstep(hour, 20, 21));
+    blind.morphTargetInfluences[blind.morphTargetDictionary.Lowered] = 1 - raised;
+    windowFill.intensity = 3.2 * raised;
+    if (nearMirror) reflect(second);
+  };
+}
+
+function createMirrorReflection(mirror, interior) {
+  const reflection = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType });
+  const probe = new THREE.CubeCamera(.04, 7, reflection);
+  mirror.material.envMap = reflection.texture;
+  let capturedSlot;
+  return second => {
+    // The furnishings are stationary. Refresh their reflection when entering under different light.
+    const slot = Math.floor(second / 900);
+    if (slot === capturedSlot) return;
+    mirror.getWorldPosition(probe.position);
+    mirror.visible = false;
+    probe.update(renderer, interior);
+    mirror.visible = true;
+    capturedSlot = slot;
+  };
+}
+
+async function loadHome(loader) {
+  let url = new URL('./home/home-view.js', import.meta.url);
+  if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+    const draft = new URL('./local-home/home-view.js', import.meta.url);
+    const available = await fetch(draft, { method: 'HEAD' });
+    if (available.ok && available.headers.get('content-type')?.includes('javascript')) url = draft;
+  }
+  const { createHomeView } = await import(url.href);
+  homeMenu.querySelector('a').href = new URL('layout.svg', url).href;
+  return createHomeView(loader, createBedroomFittings, createMirrorReflection);
+}
+
+function insideBounds(x, depth, [minX, maxX, minDepth, maxDepth]) {
+  return x >= minX && x <= maxX && depth >= minDepth && depth <= maxDepth;
+}
+
+function insideBedroom(x, depth) {
+  const local = bedroom.worldToLocal(scenePoint(x, depth, upperFloor));
+  const {
+    walkBounds, doorBounds, bunkBounds, trunkBounds, wardrobeBounds, deskBounds, chairBounds,
+  } = bedroom.userData;
+  const within = bounds => insideBounds(local.x, -local.z, bounds);
+  return (within(walkBounds) || within(doorBounds)) &&
+    ![bunkBounds, trunkBounds, wardrobeBounds, deskBounds, chairBounds].some(within);
+}
 
 function setSize() {
   const { clientWidth: width, clientHeight: height } = view;
@@ -200,11 +324,15 @@ function addRoomLights(materials) {
     [-1.28, 3.07, 1.73, 2.2], [1.29, 3.07, 1.73, 2.2], [3.86, 3.07, 1.73, 2.2],
     [3.10, -1.25, 1.13, 2.85],
   ].map(([x, depth, height, power]) => {
-    const light = new THREE.PointLight('#ffbc7e', power, 2.55);
-    light.position.copy(scenePoint(x, depth, height));
+    const light = pointLight('#ffbc7e', power, 2.55, scenePoint(x, depth, height));
     scene.add(light);
     return { light, power };
   });
+  scene.add(
+    pointLight('#ffcf99', 12, 4.5, scenePoint(aisleX, 5.13, 4.97)),
+    pointLight('#ffcf99', 13, 4.5, scenePoint(aisleX, 7.52, 4.97)),
+    pointLight('#ffe0af', 5, 2.6, scenePoint(bedroomDoorX, 8.84, 4.78)),
+  );
 
   const outdoors = [];
   for (const [name, { color }] of materials) {
@@ -220,33 +348,31 @@ function addRoomLights(materials) {
   const highSun = sun.color.clone();
   const shadeGlow = shade.emissiveIntensity;
   const filamentGlow = filament.emissiveIntensity;
-  let nextUpdate = 0;
   let lastSecond;
   let bookShadowPosition;
+  let current;
+  let target;
+  let transition;
 
-  return (now, bookPosition) => {
-    if (bookPosition !== bookShadowPosition) {
-      bookShadowPosition = bookPosition;
-      sun.shadow.needsUpdate = true;
-      lamplight.shadow.needsUpdate = true;
-    }
-    if (now < nextUpdate) return;
-    nextUpdate = now + 1000;
-    const time = new Date();
-    const second = time.getHours() * 3600 + time.getMinutes() * 60 + time.getSeconds();
-    if (second === lastSecond) return;
-    lastSecond = second;
+  function lightAt(second) {
     const hour = second / 3600;
     const daylight = THREE.MathUtils.smoothstep(hour, 5.8, 8) *
       (1 - THREE.MathUtils.smoothstep(hour, 16.3, 18.5));
     const sunPath = THREE.MathUtils.clamp((hour - 5.8) / 12.7, 0, 1);
+    return { daylight, sunPath };
+  }
+
+  function apply(light) {
+    const { daylight, sunPath } = light;
+    if (current?.daylight === daylight && (daylight === 0 || current.sunPath === sunPath)) return;
+    current = light;
     const arc = Math.sin(sunPath * Math.PI);
     const indoor = 1 - daylight;
 
-    sun.visible = daylight > 0;
+    // Keep the light types stable so the renderer reuses shaders through dusk.
     sun.intensity = daylight * 2.75;
     sun.color.copy(lowSun).lerp(highSun, arc);
-    if (sun.visible) {
+    if (daylight > 0) {
       // Keep the light on the window side along the illustrated daylight path.
       sun.position.set(10, 1.7 + 6.3 * arc, THREE.MathUtils.lerp(6.3, -6.3, sunPath))
         .add(sun.target.position);
@@ -258,13 +384,54 @@ function addRoomLights(materials) {
     for (const { color, night, day } of outdoors) color.copy(night).lerp(day, daylight);
     shade.emissiveIntensity = shadeGlow * indoor;
     filament.emissiveIntensity = filamentGlow * indoor;
-    lamplight.visible = indoor > 0;
     lamplight.intensity = 40 * indoor;
     for (const { light, power } of fixtures) light.intensity = power * indoor;
-  };
+  }
+
+  const transitionDuration = 1450;
+  function adjust(second, now) {
+    transition = current && !reduceMotion.matches
+      ? { started: now, from: current, to: lightAt(second) }
+      : undefined;
+  }
+
+  function update(now, second, bookPosition) {
+    if (bookPosition !== bookShadowPosition) {
+      bookShadowPosition = bookPosition;
+      sun.shadow.needsUpdate = true;
+      lamplight.shadow.needsUpdate = true;
+    }
+    if (second !== lastSecond) {
+      lastSecond = second;
+      target = lightAt(second);
+    }
+    if (transition && !reduceMotion.matches && now - transition.started < transitionDuration) {
+      const { started, from, to } = transition;
+      const progress = THREE.MathUtils.smoothstep(now - started, 0, transitionDuration);
+      // With the sun out of view at one end, use the other end's direction.
+      const fromPath = from.daylight > 0 ? from.sunPath : to.sunPath;
+      const toPath = to.daylight > 0 ? to.sunPath : fromPath;
+      apply({
+        daylight: THREE.MathUtils.lerp(from.daylight, to.daylight, progress),
+        sunPath: THREE.MathUtils.lerp(fromPath, toPath, progress),
+      });
+      return;
+    }
+    transition = undefined;
+    apply(target);
+  }
+
+  return { adjust, update };
 }
 
 function setActive(index, destination) {
+  if (inHome) {
+    homePlanNote.textContent = homeNotes[routeKeys[index]] ?? home.planNote;
+    for (const button of homeChoices) {
+      if (button.dataset.homeSpot === routeKeys[index]) button.setAttribute('aria-current', 'step');
+      else button.removeAttribute('aria-current');
+    }
+  }
   route.forEach((button, i) => {
     button.toggleAttribute('data-target', i === destination);
     if (i === index) button.setAttribute('aria-current', 'step');
@@ -287,12 +454,13 @@ function switchRoom(enter) {
   if (bookPulled) setBookPulled(false);
   if (pulling) updateBook(pulling.start + 450);
   inStorage = enter;
+  view.parentElement.toggleAttribute('data-storage', enter);
   camera.far = enter ? 320 : 85;
   camera.updateProjectionMatrix();
   doorAction.setAttribute('aria-label', enter ? '返回书房' : '进入杂物间');
   storageTools.hidden = !enter;
   route[0].parentElement.hidden = archiveEntry.hidden = keyboardHelp.hidden = enter;
-  hotspot.hidden = doorAction.hidden = bookAction.hidden = true;
+  hotspot.hidden = doorAction.hidden = bookAction.hidden = roomClock.action.hidden = true;
   if (enter) {
     if (!storage) {
       storage = createStorage();
@@ -342,12 +510,54 @@ marketDialog.addEventListener('click', event => {
   if (event.target === marketDialog) marketDialog.close();
 });
 
+function enterHome(index) {
+  if (bookPulled) setBookPulled(false);
+  if (pulling) updateBook(pulling.start + 450);
+  inHome = true;
+  archiveEntry.hidden = true;
+  homePlanNote.hidden = false;
+  homeMenu.hidden = false;
+  homeMenu.open = false;
+  walk = drag = undefined;
+  frameModel(home.views[routeKeys[index]]);
+  stopIndex = index;
+  roaming = false;
+  hotspot.hidden = doorAction.hidden = bookAction.hidden = roomClock.action.hidden = true;
+  setActive(index);
+}
+
 function moveTo(index) {
+  if (inHome && index >= 5 && !reduceMotion.matches) {
+    const segments = home.guide(camera.position, routeKeys[index]);
+    if (segments?.length) {
+      heldKeys.clear();
+      walk = { destination: index, target: index, segments };
+      beginSegment(performance.now());
+      setActive(stopIndex, index);
+      return;
+    }
+  }
+  if (home && (index > 5 || (inHome && index === 5))) {
+    enterHome(index);
+    return;
+  }
+  if (inHome) {
+    inHome = false;
+    archiveEntry.hidden = false;
+    homePlanNote.hidden = true;
+    homeMenu.hidden = true;
+    homeMenu.open = false;
+    roaming = true;
+  }
   if (!interactiveBook || (index === stopIndex && !walk && !roaming)) return;
   heldKeys.clear();
   if (bookPulled) setBookPulled(false);
   // Picking a route stop from a free position recenters the view at that stop.
   if (reduceMotion.matches || roaming) {
+    if (home && index === 5) {
+      enterHome(index);
+      return;
+    }
     walk = undefined;
     roaming = false;
     stopIndex = index;
@@ -370,18 +580,29 @@ function moveTo(index) {
 function beginLeg(now) {
   const target = stopIndex + Math.sign(walk.destination - stopIndex);
   walk.target = target;
+  const via = stops[Math.max(stopIndex, target)].via ?? [];
+  walk.segments = [...(target > stopIndex ? via : [...via].reverse()), stops[target]];
+  beginSegment(now);
+}
+
+function beginSegment(now) {
+  walk.segment = walk.segments.shift();
   walk.start = now;
   walk.from = camera.position.clone();
   walk.fromAim = aim.clone();
-  walk.duration = THREE.MathUtils.clamp(walk.from.distanceTo(stops[target].eye) * 405, 630, 1960);
+  walk.duration = THREE.MathUtils.clamp(walk.from.distanceTo(walk.segment.eye) * 405, 630, 1960);
 }
 
 function advanceWalk(now) {
   const index = walk.target;
-  const stop = stops[index];
+  const stop = walk.segment;
   const phase = Math.min(1, (now - walk.start) / walk.duration);
   const progress = phase * phase * (3 - 2 * phase);
   camera.position.lerpVectors(walk.from, stop.eye, progress);
+  if (home && index === 5 && -camera.position.z >= bedroomThreshold) {
+    enterHome(index);
+    return;
+  }
   if ((stopIndex === 1 && index === 2) || (stopIndex === 2 && index === 1)) {
     const depth = -camera.position.z;
     surface = depth < stair.start ? 'lower' : depth >= stair.landing ? 'gallery' : 'stairs';
@@ -392,8 +613,12 @@ function advanceWalk(now) {
   aim.lerpVectors(walk.fromAim, stop.look, progress);
   camera.lookAt(aim);
   if (phase < 1) return;
-  stopIndex = index;
   camera.position.copy(stop.eye);
+  if (walk.segments.length) {
+    beginSegment(now);
+    return;
+  }
+  stopIndex = index;
   if (stopIndex !== walk.destination) {
     beginLeg(now);
   } else {
@@ -421,7 +646,11 @@ function walkableSurface(x, depth) {
   }
   if (surface === 'stairs' && depth < stair.start) return 'lower';
   if (depth >= stair.landing) {
-    if (x >= -3.70 && x <= 3.70 && depth <= 3.21) return 'gallery';
+    if (depth >= bedroomThreshold) return insideBedroom(x, depth) ? 'gallery' : undefined;
+    if (x < -3.70 || x > 3.70) return;
+    const blocked = shelfRows.some(([near, far, left, right]) =>
+      depth >= near && depth <= far && (x < left || x > right));
+    if (!blocked) return 'gallery';
     return;
   }
   if (withinStair && (surface === 'stairs' || depth >= stair.end)) return 'stairs';
@@ -445,7 +674,8 @@ function lookInDirection(yaw, pitch) {
 }
 
 function updateNearbyStop(force = false) {
-  const nearby = stops.findIndex(stop => camera.position.distanceToSquared(stop.eye) < 1.1 ** 2);
+  const nearby = stops.findIndex((stop, index) =>
+    !(home && index === 5) && camera.position.distanceToSquared(stop.eye) < 1.1 ** 2);
   if (!force && nearby === stopIndex) return;
   stopIndex = nearby;
   if (nearby !== 3 && bookPulled) setBookPulled(false);
@@ -462,7 +692,13 @@ function advanceKeyboard(seconds) {
   if (walk) {
     walk = undefined;
     roaming = true;
-    updateNearbyStop(true);
+    if (inHome) {
+      stopIndex = routeKeys.indexOf(home.spotAt(camera.position));
+      setRouteHash(stopIndex, true);
+      setActive(stopIndex);
+    } else {
+      updateNearbyStop(true);
+    }
   }
   camera.getWorldDirection(heading);
   const yaw = Math.atan2(-heading.x, -heading.z) + turn * seconds * 1.6;
@@ -472,7 +708,15 @@ function advanceKeyboard(seconds) {
     const dx = (right * Math.cos(yaw) - forward * Math.sin(yaw)) * distance;
     const depthChange = (forward * Math.cos(yaw) + right * Math.sin(yaw)) * distance;
     const position = camera.position;
-    if (inStorage) {
+    if (inHome) {
+      home.move(position, dx, -depthChange);
+      const next = routeKeys.indexOf(home.spotAt(position));
+      if (next !== stopIndex) {
+        stopIndex = next;
+        setRouteHash(next, true);
+        setActive(next);
+      }
+    } else if (inStorage) {
       storage.move(position, dx, -depthChange);
       if (depthChange < 0 && Math.abs(position.x - storage.exit.x) < .45 && position.z > storage.exit.z - .55) {
         switchRoom(false);
@@ -481,6 +725,11 @@ function advanceKeyboard(seconds) {
     } else {
       const movedSideways = Math.abs(dx) > .000001 && moveOnSurface(dx, 0);
       const movedAlongDepth = Math.abs(depthChange) > .000001 && moveOnSurface(0, depthChange);
+      if (home && surface === 'gallery' && -position.z >= bedroomThreshold) {
+        setRouteHash(5);
+        enterHome(5);
+        return;
+      }
       if (surface === 'lower' && depthChange > 0 && Math.abs(position.x - doorCenter.x) < .45 &&
           position.z < doorCenter.z + .68) {
         switchRoom(true);
@@ -518,7 +767,7 @@ function updateBook(now) {
 }
 
 function positionHotspot() {
-  if (walk || stopIndex < 0 || !interactiveBook || drag?.moved || pulling) {
+  if (walk || stopIndex < 0 || stopIndex > 3 || !interactiveBook || drag?.moved || pulling) {
     hotspot.hidden = true;
     return;
   }
@@ -537,6 +786,42 @@ function positionHotspot() {
   if (hotspot.getAttribute('aria-label') !== label) hotspot.setAttribute('aria-label', label);
 }
 
+function positionClockAction() {
+  const { model, action } = roomClock;
+  if (walk || drag?.moved || surface !== 'lower' || camera.position.z <= model.position.z) {
+    action.hidden = true;
+    return;
+  }
+  const { clientWidth: width, clientHeight: height } = view;
+  clockProjection.copy(model.position).project(camera);
+  clockTop.copy(model.position).addScaledVector(camera.up, clockRadius).project(camera);
+  const x = (clockProjection.x + 1) * width * .5;
+  const y = (1 - clockProjection.y) * height * .5;
+  const size = Math.max(44, (clockTop.y - clockProjection.y) * height);
+  if (clockProjection.z < -1 || clockProjection.z > 1 ||
+      x < size / 2 || x > width - size / 2 || y < size / 2 || y > height - size / 2 - 24) {
+    action.hidden = true;
+    return;
+  }
+  if (!clockEye.equals(camera.position)) {
+    clockEye.copy(camera.position);
+    clockTop.copy(model.position).sub(camera.position);
+    clockSightline.far = clockTop.length();
+    clockSightline.set(camera.position, clockTop.normalize());
+    clockBlocked = clockSightline.intersectObject(roomModel, true).length > 0;
+  }
+  action.hidden = clockBlocked;
+  if (action.hidden) return;
+  action.style.left = x + 'px';
+  action.style.top = y + 'px';
+  action.style.width = action.style.height = size + 'px';
+}
+
+function openClock() {
+  heldKeys.clear();
+  roomClock.open();
+}
+
 function render(now) {
   const seconds = Math.min((now - (lastFrame ?? now)) / 1000, .05);
   lastFrame = now;
@@ -548,21 +833,60 @@ function render(now) {
   }
   if (walk) advanceWalk(now);
   if (pulling) updateBook(now);
-  updateRoomLighting(now, interactiveBook.position.z);
+  const second = roomClock.update();
+  if (inHome) {
+    home.update(second, home.spotAt(camera.position));
+    renderer.render(home.scene, camera);
+    return;
+  }
+  roomLighting.update(now, second, interactiveBook.position.z);
+  updateBedroomFittings(second, -camera.position.z >= bedroomThreshold);
   uniforms.rainTime.value = reduceMotion.matches ? 1 : now * .001;
   renderer.render(scene, camera);
   positionHotspot();
   positionDoorAction();
+  positionClockAction();
 }
 
 hotspot.addEventListener('click', () => {
   if (stopIndex === 3) toggleBook();
   else if (stopIndex >= 0) moveTo(stopIndex + 1);
 });
-route.forEach((button, index) => button.addEventListener('click', () => moveTo(index)));
+function setRouteHash(index, replace = false) {
+  if (!home || location.hash === '#' + routeKeys[index]) return;
+  history[replace ? 'replaceState' : 'pushState'](null, '', '#' + routeKeys[index]);
+}
+
+function chooseRoute(index) {
+  if (home && (inHome || index >= 5 || location.hash)) setRouteHash(index);
+  homeMenu.open = false;
+  moveTo(index);
+}
+
+function followHash() {
+  if (!home || !interactiveBook) return;
+  const index = routeKeys.indexOf(location.hash.slice(1));
+  if (index < 0 && location.hash) return;
+  if (inStorage) switchRoom(false);
+  homeMenu.open = false;
+  if (index >= 5) enterHome(index);
+  else moveTo(Math.max(0, index));
+}
+
+route.forEach((button, index) => button.addEventListener('click', () => chooseRoute(index)));
+homeChoices.forEach(button => button.addEventListener('click', () => chooseRoute(routeKeys.indexOf(button.dataset.homeSpot))));
+document.addEventListener('pointerdown', event => {
+  if (homeMenu.open && !homeMenu.contains(event.target)) homeMenu.open = false;
+});
+addEventListener('hashchange', followHash);
 bookAction.addEventListener('click', toggleBook);
 addEventListener('keydown', event => {
-  if (marketDialog.open) return;
+  if (marketDialog.open || roomClock?.dialog.open) return;
+  if (homeMenu.open && event.key === 'Escape') {
+    homeMenu.open = false;
+    homeMenu.querySelector('summary').focus();
+    return;
+  }
   if (event.key === 'Escape' && inStorage && !event.repeat) { switchRoom(false); return; }
   if (event.key === 'Escape' && bookPulled) setBookPulled(false);
   const key = event.key.toLowerCase();
@@ -577,7 +901,7 @@ addEventListener('keydown', event => {
 addEventListener('keyup', event => { heldKeys.delete(event.key.toLowerCase()); });
 addEventListener('blur', () => { heldKeys.clear(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) heldKeys.clear(); });
-for (const button of storageTools.querySelectorAll('[data-walk]')) {
+for (const button of document.querySelectorAll('[data-walk]')) {
   button.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
     event.preventDefault();
@@ -606,15 +930,19 @@ view.addEventListener('pointermove', event => {
   lookInDirection(yaw, pitch);
 });
 view.addEventListener('pointerup', event => {
-  if (drag && !drag.moved) {
+  if (drag && !drag.moved && !inHome) {
     const rect = view.getBoundingClientRect();
     pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2);
     ray.setFromCamera(pointer, camera);
     if (inStorage) {
       if (ray.intersectObject(storage.marketPrint).length &&
           ray.intersectObjects(storage.scene.children, true)[0]?.object === storage.marketPrint) openMarkets();
-    } else if (!doorAction.hidden && ray.intersectObject(storageDoor).length) switchRoom(true);
-    else if (stopIndex === 3 && ray.intersectObject(interactiveBook, true).length) toggleBook();
+    } else {
+      const clockHit = ray.intersectObject(roomClock.model, true)[0];
+      if (clockHit && ray.intersectObjects(scene.children, true)[0]?.object === clockHit.object) openClock();
+      else if (!doorAction.hidden && ray.intersectObject(storageDoor).length) switchRoom(true);
+      else if (stopIndex === 3 && ray.intersectObject(interactiveBook, true).length) toggleBook();
+    }
   }
   drag = undefined;
 });
@@ -631,10 +959,19 @@ async function start() {
   setSize();
   addEventListener('resize', setSize);
 
-  const gltf = await new GLTFLoader().loadAsync(assetUrl('room.glb'));
-  const materials = applyMaterials(gltf.scene);
-  scene.add(gltf.scene);
-  storageDoor = gltf.scene.getObjectByName('StorageDoor');
+  const loader = new GLTFLoader();
+  const [gltf, bedroomModel, homeView] = await Promise.all([
+    loader.loadAsync(assetUrl('room.glb?v=2')),
+    loader.loadAsync(assetUrl('children-bedroom.glb?v=11')),
+    loadHome(loader),
+  ]);
+  home = homeView;
+  route[6].hidden = !home;
+  roomModel = gltf.scene;
+  const materials = applyMaterials(roomModel);
+  scene.add(roomModel);
+  bedroom = attachBedroom(bedroomModel.scene);
+  storageDoor = roomModel.getObjectByName('StorageDoor');
   if (!storageDoor) throw new Error('The storage door is missing from the model');
   storageDoor.getWorldPosition(doorCenter);
   entryPlate = createDoorPlate('杂物间');
@@ -643,11 +980,17 @@ async function start() {
   interactiveBook = scene.getObjectByName('PullBook');
   if (!interactiveBook) throw new Error('The movable book is missing from the model');
   bookHome = interactiveBook.position.z;
-  updateRoomLighting = addRoomLights(materials);
+  roomLighting = addRoomLights(materials);
+  roomClock = createRoomClock(roomLighting.adjust);
+  // The case is mounted to the front of the lower gallery beam.
+  roomClock.model.position.copy(scenePoint(1.52, 1.49, 2.225));
+  scene.add(roomClock.model);
+  roomClock.action.addEventListener('click', openClock);
   addRain();
   renderer.setAnimationLoop(render);
   status.hidden = true;
   keyboardHelp.hidden = false;
+  if (location.hash) followHash();
 }
 
 start().catch(error => {
