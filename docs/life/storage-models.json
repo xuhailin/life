@@ -1,0 +1,69 @@
+[
+  {
+    "name": "纸月提灯",
+    "url": "./assets/storage/originals/moon-lantern.glb",
+    "width": 0.26,
+    "display": "tabletop"
+  },
+  {
+    "name": "溪石矮凳",
+    "url": "./assets/storage/originals/reading-stool.glb",
+    "width": 0.54,
+    "rotation": 8
+  },
+  {
+    "name": "柿釉侧把壶",
+    "url": "./assets/storage/originals/persimmon-pot.glb",
+    "width": 0.25,
+    "display": "tabletop"
+  },
+  {
+    "name": "檐下茶车",
+    "url": "./assets/storage/originals/tea-cart.glb",
+    "width": 0.76,
+    "rotation": -12
+  },
+  {
+    "name": "山折读书架",
+    "url": "./assets/storage/originals/book-rest.glb",
+    "width": 0.4,
+    "rotation": 6,
+    "display": "tabletop"
+  },
+  {
+    "name": "墨格信笺柜",
+    "url": "./assets/storage/originals/letter-chest.glb",
+    "width": 0.68,
+    "rotation": -4
+  },
+  {
+    "name": "芦影一轮插",
+    "url": "./assets/storage/originals/reed-vase.glb",
+    "width": 0.22,
+    "display": "tabletop"
+  },
+  {
+    "name": "潮纹笔盘",
+    "url": "./assets/storage/originals/pencil-tray.glb",
+    "width": 0.32,
+    "display": "tabletop"
+  },
+  {
+    "name": "雨刻摆钟",
+    "url": "./assets/storage/originals/rain-clock.glb",
+    "width": 0.29,
+    "display": "tabletop"
+  },
+  {
+    "name": "青雨风铃",
+    "url": "./assets/storage/originals/wind-chime.glb",
+    "width": 0.18,
+    "display": "tabletop"
+  },
+  {
+    "name": "双人沙发",
+    "url": "./assets/storage/sofa.glb",
+    "width": 2.1,
+    "rotation": 180
+  }
+]

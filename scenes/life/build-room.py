@@ -414,8 +414,27 @@ def bookcase(x, base, height, arched=False, selection=False):
 
 for x in (-3.21,-1.93,-.65,.63,1.91,3.19):
     bookcase(x,upper,2.70,True,x==.63)
-for x in (-1.91,-.63,.65,1.93,3.21):
+for x in (-1.91,.65,1.93,3.21):
     bookcase(x,.03,2.15)
+
+# A narrow glazed door occupies one bay under the gallery.
+door_x = -.63
+door_paint = material("Door enamel", "44655c", .68)
+door_glass = material("Amber door glass", "d8af75", .49, emission=.55)
+storage_door = box("StorageDoor", (door_x,3.78,1.035), (1.06,.09,2.05), door_paint, .012, False)
+for side in (-1,1):
+    box("Door jamb", (door_x+side*.577,3.75,1.06), (.102,.22,2.12), trim, .012)
+box("Door lintel", (door_x,3.74,2.095), (1.26,.25,.115), trim, .014)
+box("Door sill", (door_x,3.67,.023), (1.18,.29,.046), walnut, .008)
+for z,h in ((.60,.78),(1.57,.53)):
+    box("Raised door molding", (door_x,3.715,z), (.78,.054,h), dark, .014)
+    box("Door inset", (door_x,3.683,z), (.70,.024,h-.082),
+        door_paint if z < 1 else door_glass, .010)
+for offset in (-.124,.124):
+    box("Door glazing bar", (door_x+offset,3.660,1.57), (.022,.023,.46), trim)
+box("Door glazing rail", (door_x,3.660,1.57), (.70,.023,.025), trim)
+box("Door lock plate", (door_x+.408,3.704,1.01), (.079,.045,.19), gold, .013)
+box("Door handle", (door_x+.362,3.659,1.035), (.144,.066,.032), gold_light, .012)
 for x in (-3.93,-.01,3.94):
     sconce(x,3.40,3.95)
 for x in (-1.28,1.29,3.86):
@@ -515,6 +534,7 @@ room.name = "Reading room"
 bpy.ops.object.select_all(action="DESELECT")
 room.select_set(True)
 sky.select_set(True)
+storage_door.select_set(True)
 book_parent.select_set(True)
 for part in book_parent.children:
     part.select_set(True)

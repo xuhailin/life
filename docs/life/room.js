@@ -1,11 +1,19 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/examples/jsm/loaders/GLTFLoader.js';
+import { createDoorPlate, createStorage } from './storage.js';
+import { setupStorageTools } from './storage-tools.js';
 
 const view = document.querySelector('#view');
 const status = document.querySelector('#status');
 const keyboardHelp = document.querySelector('#keyboard-help');
 const hotspot = document.querySelector('#hotspot');
 const bookAction = document.querySelector('#book-action');
+const doorAction = document.querySelector('#door-action');
+const storageTools = document.querySelector('#storage-tools');
+const marketDialog = document.querySelector('#markets');
+const marketButton = document.querySelector('#open-markets');
+const leaveButton = document.querySelector('#leave-storage');
+const archiveEntry = document.querySelector('.archive-entry');
 const route = [...document.querySelectorAll('[data-step]')];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const assetUrl = path => new URL('./assets/' + path, import.meta.url).href;
@@ -68,6 +76,13 @@ let walk;
 let pulling;
 let drag;
 let updateRoomLighting;
+let storage;
+let resetStorageTools;
+let inStorage = false;
+let storageDoor;
+let entryPlate;
+const doorCenter = new THREE.Vector3();
+const doorProjection = new THREE.Vector3();
 
 function setSize() {
   const { clientWidth: width, clientHeight: height } = view;
@@ -258,6 +273,75 @@ function setActive(index, destination) {
   bookAction.hidden = index !== 3 || destination !== undefined;
 }
 
+function frameModel({eye, look}) {
+  heldKeys.clear();
+  camera.position.copy(eye);
+  aim.copy(look);
+  camera.lookAt(aim);
+}
+
+function switchRoom(enter) {
+  if (!storageDoor || enter === inStorage) return;
+  heldKeys.clear();
+  walk = drag = undefined;
+  if (bookPulled) setBookPulled(false);
+  if (pulling) updateBook(pulling.start + 450);
+  inStorage = enter;
+  camera.far = enter ? 320 : 85;
+  camera.updateProjectionMatrix();
+  doorAction.setAttribute('aria-label', enter ? '返回书房' : '进入杂物间');
+  storageTools.hidden = !enter;
+  route[0].parentElement.hidden = archiveEntry.hidden = keyboardHelp.hidden = enter;
+  hotspot.hidden = doorAction.hidden = bookAction.hidden = true;
+  if (enter) {
+    if (!storage) {
+      storage = createStorage();
+      resetStorageTools = setupStorageTools(storage, camera, frameModel);
+    }
+    resetStorageTools();
+    frameModel({ eye: storage.entry, look: storage.look });
+    leaveButton.focus({ preventScroll: true });
+  } else {
+    surface = 'lower';
+    roaming = true;
+    camera.position.set(doorCenter.x, stops[0].eye.y, doorCenter.z + 1.8);
+    aim.copy(doorCenter);
+    camera.lookAt(aim);
+    camera.updateMatrixWorld();
+    updateNearbyStop(true);
+    positionDoorAction();
+    doorAction.focus({ preventScroll: true });
+  }
+}
+
+function positionDoorAction() {
+  if (walk || drag?.moved || (!inStorage && surface !== 'lower')) {
+    doorAction.hidden = true;
+    return;
+  }
+  const plate = inStorage ? storage.exitPlate : entryPlate;
+  plate.getWorldPosition(doorProjection).project(camera);
+  const x = (doorProjection.x + 1) * view.clientWidth * .5;
+  const y = (1 - doorProjection.y) * view.clientHeight * .5;
+  doorAction.hidden = doorProjection.z < -1 || doorProjection.z > 1 ||
+    x < 45 || x > view.clientWidth - 45 || y < 65 || y > view.clientHeight - 68;
+  if (doorAction.hidden) return;
+  doorAction.style.left = x + 'px';
+  doorAction.style.top = y + 'px';
+}
+
+doorAction.addEventListener('click', () => switchRoom(!inStorage));
+leaveButton.addEventListener('click', () => switchRoom(false));
+function openMarkets() {
+  heldKeys.clear();
+  marketButton.focus({ preventScroll: true });
+  marketDialog.showModal();
+}
+marketButton.addEventListener('click', openMarkets);
+marketDialog.addEventListener('click', event => {
+  if (event.target === marketDialog) marketDialog.close();
+});
+
 function moveTo(index) {
   if (!interactiveBook || (index === stopIndex && !walk && !roaming)) return;
   heldKeys.clear();
@@ -384,14 +468,28 @@ function advanceKeyboard(seconds) {
   const yaw = Math.atan2(-heading.x, -heading.z) + turn * seconds * 1.6;
   const pitch = THREE.MathUtils.clamp(Math.asin(heading.y) + tilt * seconds * 1.3, -.92, .84);
   if (forward || right) {
-    const distance = seconds * 1.85 / Math.hypot(forward, right);
+    const distance = seconds * (inStorage ? 3.8 : 1.85) / Math.hypot(forward, right);
     const dx = (right * Math.cos(yaw) - forward * Math.sin(yaw)) * distance;
     const depthChange = (forward * Math.cos(yaw) + right * Math.sin(yaw)) * distance;
-    const movedSideways = Math.abs(dx) > .000001 && moveOnSurface(dx, 0);
-    const movedAlongDepth = Math.abs(depthChange) > .000001 && moveOnSurface(0, depthChange);
-    if (movedSideways || movedAlongDepth) {
-      roaming = true;
-      updateNearbyStop();
+    const position = camera.position;
+    if (inStorage) {
+      storage.move(position, dx, -depthChange);
+      if (depthChange < 0 && Math.abs(position.x - storage.exit.x) < .45 && position.z > storage.exit.z - .55) {
+        switchRoom(false);
+        return;
+      }
+    } else {
+      const movedSideways = Math.abs(dx) > .000001 && moveOnSurface(dx, 0);
+      const movedAlongDepth = Math.abs(depthChange) > .000001 && moveOnSurface(0, depthChange);
+      if (surface === 'lower' && depthChange > 0 && Math.abs(position.x - doorCenter.x) < .45 &&
+          position.z < doorCenter.z + .68) {
+        switchRoom(true);
+        return;
+      }
+      if (movedSideways || movedAlongDepth) {
+        roaming = true;
+        updateNearbyStop();
+      }
     }
   }
   lookInDirection(yaw, pitch);
@@ -443,12 +541,18 @@ function render(now) {
   const seconds = Math.min((now - (lastFrame ?? now)) / 1000, .05);
   lastFrame = now;
   if (heldKeys.size) advanceKeyboard(seconds);
+  if (inStorage) {
+    renderer.render(storage.scene, camera);
+    positionDoorAction();
+    return;
+  }
   if (walk) advanceWalk(now);
   if (pulling) updateBook(now);
   updateRoomLighting(now, interactiveBook.position.z);
   uniforms.rainTime.value = reduceMotion.matches ? 1 : now * .001;
   renderer.render(scene, camera);
   positionHotspot();
+  positionDoorAction();
 }
 
 hotspot.addEventListener('click', () => {
@@ -458,6 +562,8 @@ hotspot.addEventListener('click', () => {
 route.forEach((button, index) => button.addEventListener('click', () => moveTo(index)));
 bookAction.addEventListener('click', toggleBook);
 addEventListener('keydown', event => {
+  if (marketDialog.open) return;
+  if (event.key === 'Escape' && inStorage && !event.repeat) { switchRoom(false); return; }
   if (event.key === 'Escape' && bookPulled) setBookPulled(false);
   const key = event.key.toLowerCase();
   if (!interactiveBook || !controlKeys.has(key) || event.altKey || event.ctrlKey || event.metaKey ||
@@ -471,6 +577,16 @@ addEventListener('keydown', event => {
 addEventListener('keyup', event => { heldKeys.delete(event.key.toLowerCase()); });
 addEventListener('blur', () => { heldKeys.clear(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) heldKeys.clear(); });
+for (const button of storageTools.querySelectorAll('[data-walk]')) {
+  button.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    heldKeys.add(button.dataset.walk);
+    advanceKeyboard(1 / 60);
+  });
+  button.addEventListener('lostpointercapture', () => heldKeys.delete(button.dataset.walk));
+}
 view.addEventListener('pointerdown', event => {
   if (walk || !interactiveBook || !event.isPrimary || event.button !== 0) return;
   drag = { x: event.clientX, y: event.clientY, moved: false };
@@ -490,11 +606,15 @@ view.addEventListener('pointermove', event => {
   lookInDirection(yaw, pitch);
 });
 view.addEventListener('pointerup', event => {
-  if (drag && !drag.moved && stopIndex === 3) {
+  if (drag && !drag.moved) {
     const rect = view.getBoundingClientRect();
     pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2);
     ray.setFromCamera(pointer, camera);
-    if (ray.intersectObject(interactiveBook, true).length) toggleBook();
+    if (inStorage) {
+      if (ray.intersectObject(storage.marketPrint).length &&
+          ray.intersectObjects(storage.scene.children, true)[0]?.object === storage.marketPrint) openMarkets();
+    } else if (!doorAction.hidden && ray.intersectObject(storageDoor).length) switchRoom(true);
+    else if (stopIndex === 3 && ray.intersectObject(interactiveBook, true).length) toggleBook();
   }
   drag = undefined;
 });
@@ -514,6 +634,12 @@ async function start() {
   const gltf = await new GLTFLoader().loadAsync(assetUrl('room.glb'));
   const materials = applyMaterials(gltf.scene);
   scene.add(gltf.scene);
+  storageDoor = gltf.scene.getObjectByName('StorageDoor');
+  if (!storageDoor) throw new Error('The storage door is missing from the model');
+  storageDoor.getWorldPosition(doorCenter);
+  entryPlate = createDoorPlate('杂物间');
+  entryPlate.position.set(0, .12, .048);
+  storageDoor.add(entryPlate);
   interactiveBook = scene.getObjectByName('PullBook');
   if (!interactiveBook) throw new Error('The movable book is missing from the model');
   bookHome = interactiveBook.position.z;

@@ -26,6 +26,71 @@
       <button id="hotspot" class="hotspot" type="button" aria-label="走近楼梯" hidden>
         <span aria-hidden="true"></span>
       </button>
+      <button id="door-action" class="door-action" type="button" aria-label="进入杂物间" hidden></button>
+      <section id="storage-tools" class="storage-tools" aria-label="杂物间" hidden>
+        <header>
+          <button id="leave-storage" type="button"><span aria-hidden="true">←</span> 书房</button>
+          <h1>杂物间</h1>
+        </header>
+        <div class="model-tools">
+          <button id="open-markets" type="button" aria-haspopup="dialog" aria-controls="markets">找模型</button>
+          <button id="import-model" type="button" title="选择 GLB，保存在当前浏览器" disabled>＋ 放入模型</button>
+          <input id="model-files" type="file" accept=".glb" multiple hidden />
+        </div>
+        <p id="model-notice" role="status"></p>
+        <nav class="model-nav" aria-label="查看模型" hidden>
+          <button id="previous-model" type="button" aria-label="上一个模型">‹</button>
+          <select id="model-name" aria-label="选择展品或入口全景"><option value="-1">入口全景</option></select>
+          <button id="next-model" type="button" aria-label="下一个模型">›</button>
+        </nav>
+        <div class="touch-walk" aria-label="移动">
+          <button type="button" data-walk="arrowup" aria-label="向前走">↑</button>
+          <button type="button" data-walk="arrowleft" aria-label="向左走">←</button>
+          <button type="button" data-walk="arrowdown" aria-label="向后走">↓</button>
+          <button type="button" data-walk="arrowright" aria-label="向右走">→</button>
+        </div>
+      </section>
+      <dialog id="markets" aria-labelledby="markets-title">
+        <div class="market-heading">
+          <h2 id="markets-title">日式书房图录</h2>
+          <form method="dialog"><button type="submit" aria-label="收起图录" autofocus>×</button></form>
+        </div>
+        <div class="market-pages">
+          <section>
+            <h3>创作画廊与町家空间</h3>
+            <a href="https://www.hi3d.ai/zh/explore" target="_blank" rel="noopener"><strong>Hi3D · 探索</strong><span>从微缩场景看起，想想书房一角如何取景。</span></a>
+            <a href="https://www.meshy.ai/posts/01a23336-ab0b-7022-92dd-b22cbd900163" target="_blank" rel="noopener"><strong>Meshy · 榻榻米茶室</strong><span>看深色木梁下面，矮茶桌和格扇怎样围出一角。</span></a>
+            <a href="https://assets.clip-studio.com/ja-jp/detail?id=2040242" target="_blank" rel="noopener"><strong>CLIP STUDIO · 町家咖啡馆</strong><span>从廊下看榻榻米座席，留意老屋的灯位。</span></a>
+          </section>
+          <section>
+            <h3>喫茶店、木家具与灯</h3>
+            <a href="https://booth.pm/ja/items/9284520" target="_blank" rel="noopener"><strong>BOOTH · 复古喫茶店</strong><span>看绿搪瓷吊灯、木椅和书架怎样配成一间小店。</span></a>
+            <a href="https://www.karimoku60.com/product/kchair-1sheeter/moquette-green" target="_blank" rel="noopener"><strong>Karimoku 60 · K Chair</strong><span>看胡桃色木扶手、绿绒坐垫和实物尺寸。</span></a>
+            <a href="https://shop.noguchi.org/products/akari-1a" target="_blank" rel="noopener"><strong>野口勇 · Akari 1A</strong><span>看细竹篾怎样撑起透光的和纸灯罩。</span></a>
+          </section>
+        </div>
+        <details class="market-more">
+          <summary>逛其他模型市场</summary>
+          <div class="market-pages">
+            <section>
+              <h3>家具与室内</h3>
+              <a href="https://3dsky.org/3dmodels/furniture/chairs" target="_blank" rel="noopener"><strong>3dsky</strong><span>并排看不同椅背、扶手和椅脚的轮廓。</span></a>
+              <a href="https://www.designconnected.com/brands" target="_blank" rel="noopener"><strong>Design Connected</strong><span>按品牌找 Little Petra 扶手椅和 FlowerPot 吊灯。</span></a>
+              <a href="https://dimensiva.com/all-3d-models/" target="_blank" rel="noopener"><strong>Dimensiva</strong><span>看藤编椅面的纹理、玻璃灯罩的透光感。</span></a>
+              <a href="https://www.znzmo.com/3d.html" target="_blank" rel="noopener"><strong>知末</strong><span>搜「中古沙发」或「新中式书房」，看软装搭配。</span></a>
+              <a href="https://polyhaven.com/models/furniture/seating/sofas-couches" target="_blank" rel="noopener"><strong>Poly Haven</strong><span>近看写实沙发的木框、布纹和磨损痕迹。</span></a>
+            </section>
+            <section>
+              <h3>道具与场景</h3>
+              <a href="https://kitbash3d.com/products/tokyo" target="_blank" rel="noopener"><strong>KitBash3D</strong><span>看 Neo Tokyo 的楼群怎样层层叠起。</span></a>
+              <a href="https://www.fab.com/listings/6150cf8e-8105-4da0-9209-3edbc2afb673" target="_blank" rel="noopener"><strong>Fab</strong><span>翻一套书房道具，看留声机、地球仪和成摞的书。</span></a>
+              <a href="https://sketchfab.com/3d-models/vintage-radio-e2b64f5031fa45e8be661a89baeae3f0" target="_blank" rel="noopener"><strong>Sketchfab</strong><span>转动一台老收音机，看看旋钮和背板怎么做。</span></a>
+              <a href="https://itch.io/game-assets/tag-3d/tag-furniture" target="_blank" rel="noopener"><strong>itch.io</strong><span>从 KayKit 逛到体素家具，比较独立游戏的画风。</span></a>
+              <a href="https://poly.pizza/bundle/Furniture-Kit-NoG1sEUD1z" target="_blank" rel="noopener"><strong>Poly Pizza</strong><span>从 Kenney 的家具里给双人沙发挑盏灯。</span></a>
+            </section>
+          </div>
+        </details>
+      </dialog>
       <nav class="route" aria-label="书房路线">
         <button type="button" data-step="0" aria-label="门口" aria-current="step"></button>
         <button type="button" data-step="1" aria-label="楼梯"></button>
