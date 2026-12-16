@@ -381,6 +381,19 @@ export function createStorage() {
   }
   extend(initialBays);
 
+  // Read the soles in model space so their small shadows follow the exhibit's rotation and scale.
+  function placeFootShadows(model) {
+    const root = model.children.find(child => child.userData.lifeFinish === 'cel');
+    const feet = root?.userData.lifeFootprints;
+    if (!Array.isArray(feet) || !feet.length || feet.length > 16) return false;
+    if (!feet.every(row => Array.isArray(row) && row.length === 4 && row.every(Number.isFinite) &&
+        row[2] > 0 && row[3] > 0 && row.every(value => Math.abs(value) < 1))) return false;
+    for (const [x, z, width, depth] of feet) {
+      panel(root, contact, x, .0006, z, width*2.35, depth*2.35, true);
+    }
+    return true;
+  }
+
   function install(model, item) {
     if (!model) throw new Error('模型没有场景');
     const group = new THREE.Group();
@@ -411,6 +424,7 @@ export function createStorage() {
         board(x, .781, z, standW-.035, .018, standD-.035, '#b6aa8e');
       });
     } else {
+      if (placeFootShadows(model)) base = .008;
       panel(scene, rug, x, .007, z, Math.max(1.05, w+.55), Math.max(.9, d+.54), true);
     }
     group.name = item.name;
@@ -419,14 +433,15 @@ export function createStorage() {
     const shadowW = item.display === 'tabletop' ? Math.min(standW, w*1.10+.012) : w*1.32+.075;
     const shadowD = item.display === 'tabletop' ? Math.min(standD, d*1.12+.012) : d*1.42+.075;
     panel(scene, contact, x, base+.001, z, shadowW, shadowD, true);
-    exhibits.push({ name: item.name, x, z, base, w, h, d });
+    exhibits.push({ name: item.name, x, z, base, w, h, d, elevation: item.elevation });
     obstacle(x, z, standW, standD);
   }
 
   async function loadItem(item) {
     if (!item || typeof item.url !== 'string' || !item.url || typeof item.name !== 'string' || !item.name.trim() ||
         (item.width !== undefined && (!Number.isFinite(item.width) || item.width <= 0)) ||
-        (item.rotation !== undefined && !Number.isFinite(item.rotation))) throw new Error('模型条目无效');
+        (item.rotation !== undefined && !Number.isFinite(item.rotation)) ||
+        (item.elevation !== undefined && (!Number.isFinite(item.elevation) || item.elevation < 0))) throw new Error('模型条目无效');
     const { scene: model } = await loader.loadAsync(new URL(item.url, import.meta.url).href);
     applyCelFinish(model);
     install(model, item);
@@ -483,7 +498,7 @@ export function createStorage() {
     if (!Number.isInteger(index) || !item) return null;
     const look = new THREE.Vector3(item.x, item.base+item.h*.49, item.z);
     // Front three-quarter view from the aisle. Project the eight corners to fit both screen axes.
-    const elevation = item.h < Math.min(item.w, item.d)*.35 ? .92 : .40;
+    const elevation = item.elevation ?? (item.h < Math.min(item.w, item.d)*.35 ? .92 : .40);
     const direction = new THREE.Vector3(-Math.sign(item.x)*.50, elevation, .82).normalize();
     const right = new THREE.Vector3(direction.z, 0, -direction.x).normalize();
     const up = new THREE.Vector3().crossVectors(direction, right);

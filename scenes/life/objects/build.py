@@ -15,7 +15,7 @@ sys.path.insert(0, str(HERE))
 def export_object(key, build):
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete()
-    build()
+    footprints = build()
     bpy.ops.object.select_all(action="SELECT")
     pieces = list(bpy.context.selected_objects)
     if not pieces:
@@ -26,6 +26,9 @@ def export_object(key, build):
     # An identity transform keeps the edited piece's origin and axes consistent on export.
     anchor = bpy.data.objects.new(key, bpy.data.meshes.new(key))
     anchor["lifeFinish"] = "cel"
+    if footprints:
+        # Contact patches in glTF's horizontal XZ plane, before the gallery scales the mesh.
+        anchor["lifeFootprints"] = footprints
     bpy.context.collection.objects.link(anchor)
     anchor.select_set(True)
     bpy.context.view_layer.objects.active = anchor
@@ -42,9 +45,12 @@ def export_object(key, build):
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 from woodcraft import OBJECTS as woodcraft
+from stools import OBJECTS as stools
 from tableware import OBJECTS as tableware
+from lanterns import OBJECTS as lanterns
+from teapots import OBJECTS as teapots
 
-objects = {**woodcraft, **tableware}
+objects = {**woodcraft, **stools, **tableware, **lanterns, **teapots}
 requested = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 unknown = set(requested) - objects.keys()
 if unknown:

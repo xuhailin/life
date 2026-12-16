@@ -1,5 +1,5 @@
 """Common shapes and finishes for the storeroom miniatures. Dimensions are metres."""
-from math import cos, sin, tau
+from math import atan2, cos, pi, sin, tau
 
 import bpy
 from mathutils import Matrix, Vector
@@ -133,3 +133,79 @@ def lathe(name, loc, profile, mat, segments=48):
     bpy.context.collection.objects.link(obj)
     obj.location = loc
     return finish(obj, name, mat)
+
+
+def mesh_object(name, verts, faces, mat, smooth=False):
+    data = bpy.data.meshes.new(name)
+    data.from_pydata(verts, [], faces)
+    data.update()
+    data.materials.append(mat)
+    for face in data.polygons:
+        face.use_smooth = smooth
+    obj = bpy.data.objects.new(name, data)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def tube(name, points, radii, mat, sides=12, bore=False, smooth=True):
+    """Sweep a profile; a bore folds the mesh inside the last ring for a hollow lip."""
+    points = [Vector(point) for point in points]
+    verts, faces = [], []
+    normal = Vector((0, 1, 0))
+    for i, center in enumerate(points):
+        axis = (points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]).normalized()
+        normal -= axis * normal.dot(axis)
+        if normal.length < .001:
+            normal = axis.cross(Vector((1, 0, 0)))
+        normal.normalize()
+        tangent = axis.cross(normal)
+        directions = [normal * cos(2 * pi * j / sides) + tangent * sin(2 * pi * j / sides)
+                      for j in range(sides)]
+        verts.extend(center + radii[i] * v for v in directions)
+    if bore:
+        verts.extend(points[-1] + radii[-1] * .74 * v for v in directions)
+        inset = min(radii[-1] * 1.4, (points[-1] - points[-2]).length * .8)
+        verts.extend(points[-1] - axis * inset + radii[-1] * .61 * v for v in directions)
+    rings = len(verts) // sides
+    for i in range(rings - 1):
+        for j in range(sides):
+            k = (j + 1) % sides
+            faces.append((i*sides+j, i*sides+k, (i+1)*sides+k, (i+1)*sides+j))
+    faces += [tuple(reversed(range(sides))), tuple(range((rings-1)*sides, rings*sides))]
+    return mesh_object(name, verts, faces, mat, smooth)
+
+
+def bezier(a, b, c, d, n=16):
+    a, b, c, d = map(Vector, (a, b, c, d))
+    return [(1-t)**3*a + 3*(1-t)**2*t*b + 3*(1-t)*t*t*c + t**3*d
+            for t in (i/n for i in range(n+1))]
+
+
+def apply_print(mat, name, pixels):
+    """Pack the artwork in the GLB and bind it to the material's base color."""
+    height, width = pixels.shape[:2]
+    print_image = bpy.data.images.new(name, width=width, height=height, alpha=False)
+    print_image.pixels.foreach_set(pixels.ravel())
+    print_image.pack()
+    nodes = mat.node_tree
+    texture = nodes.nodes.new("ShaderNodeTexImage")
+    texture.image = print_image
+    nodes.links.new(texture.outputs["Color"], nodes.nodes.get("Principled BSDF").inputs["Base Color"])
+
+
+def wrap_print(shade, name, pixels):
+    """Map a continuous print around a lathed surface, keeping the seam on one meridian."""
+    apply_print(shade.active_material, name, pixels)
+    mesh = shade.data
+    uv = mesh.uv_layers.new(name="UVMap")
+    points = [vert.co for vert in mesh.vertices]
+    bottom = min(p.z for p in points)
+    rise = max(p.z for p in points) - bottom
+    turns = [atan2(p.y, p.x)/(2*pi) + .5 for p in points]
+    for face in mesh.polygons:
+        angles = [turns[i] for i in face.vertices]
+        crosses_seam = max(angles) - min(angles) > .5
+        for loop, vertex, angle in zip(face.loop_indices, face.vertices, angles):
+            if crosses_seam and angle < .5:
+                angle += 1
+            uv.data[loop].uv = (angle, (points[vertex].z-bottom)/rise)

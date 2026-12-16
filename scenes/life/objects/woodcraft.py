@@ -7,31 +7,6 @@ from mathutils import Matrix
 from craft import bar, box, ellipsoid, lathe, material, ring, rod
 
 
-def reading_stool():
-    # Three flared feet leave the stretcher triangle visible under the saddle.
-    feet = [(-.193, -.092), (.193, -.092), (0, .141)]
-    for x, y in feet:
-        bar("Tapered foot", (x, y, .0028), (.73*x, .71*y, .297),
-            .046, .044, "walnut", .008)
-    for i, (x, y) in enumerate(feet):
-        u, v = feet[(i+1) % len(feet)]
-        rod("Lower stretcher", (.90*x, .90*y, .106), (.90*u, .90*v, .106),
-            .009, "oak")
-    pan = lathe("Riverstone seat pan", (0, 0, .274),
-                [(0, 0), (.212, 0), (.251, .011), (.270, .027),
-                 (.265, .037), (.246, .044), (0, .044)], "cedar")
-    pan.scale.y = .71
-    cushion = lathe("Padded linen saddle", (0, 0, .306),
-                    [(0, 0), (.235, 0), (.257, .018), (.249, .040),
-                     (.204, .052), (.121, .057), (0, .053)], "moss")
-    cushion.scale.y = .70
-    seam = ring("Bound cushion edge", (0, 0, .329), .255, .0028, "linen")
-    seam.scale.y = .70
-    for x in (-.067, .067):
-        ellipsoid("Covered tuft", (x, 0, .362), (.009, .0065, .0023), "moss")
-    box("Linen pull tab", (.029, -.177, .316), (.037, .020, .009), "rust", .002)
-
-
 def letter_chest():
     box("Lower plinth", (0, 0, .021), (.663, .292, .042), "walnut", .008)
     box("Oversailing top board", (0, 0, .374), (.680, .302, .027), "walnut", .006)
@@ -228,7 +203,6 @@ def tatami_window_seat():
 
 
 OBJECTS = {
-    "reading-stool": reading_stool,
     "letter-chest": letter_chest,
     "book-rest": book_rest,
     "tea-cart": tea_cart,

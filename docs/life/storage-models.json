@@ -9,7 +9,7 @@
     "name": "溪石矮凳",
     "url": "./assets/storage/originals/reading-stool.glb",
     "width": 0.54,
-    "rotation": 8
+    "rotation": -7
   },
   {
     "name": "柿釉侧把壶",
@@ -70,5 +70,71 @@
     "name": "单人榻榻米窗榻",
     "url": "./assets/storage/originals/tatami-window-seat.glb",
     "width": 1.4
+  },
+  {
+    "name": "铃铛三花猫提灯",
+    "url": "./assets/storage/originals/calico-lantern.glb",
+    "width": 0.34,
+    "display": "tabletop",
+    "rotation": 24
+  },
+  {
+    "name": "樱花垂耳兔提灯",
+    "url": "./assets/storage/originals/sakura-lantern.glb",
+    "width": 0.29,
+    "display": "tabletop",
+    "rotation": -23
+  },
+  {
+    "name": "星海小鲸提灯",
+    "url": "./assets/storage/originals/whale-lantern.glb",
+    "width": 0.4,
+    "display": "tabletop",
+    "rotation": 20
+  },
+  {
+    "name": "铃铛豆柴凳",
+    "url": "./assets/storage/originals/shiba-stool.glb",
+    "width": 0.55,
+    "rotation": -4,
+    "elevation": 0.25
+  },
+  {
+    "name": "樱饼花见凳",
+    "url": "./assets/storage/originals/sakura-stool.glb",
+    "width": 0.51,
+    "rotation": 10,
+    "elevation": 0.345
+  },
+  {
+    "name": "富士汤屋凳",
+    "url": "./assets/storage/originals/fuji-stool.glb",
+    "width": 0.51,
+    "rotation": -4,
+    "elevation": 0.3
+  },
+  {
+    "name": "招福猫尾壶",
+    "url": "./assets/storage/originals/maneki-pot.glb",
+    "width": 0.265,
+    "rotation": 27,
+    "elevation": 0.32,
+    "display": "tabletop"
+  },
+  {
+    "name": "花见樱提梁壶",
+    "url": "./assets/storage/originals/hanami-pot.glb",
+    "width": 0.26,
+    "rotation": -14,
+    "elevation": 0.355,
+    "display": "tabletop"
+  },
+  {
+    "name": "月兔远山壶",
+    "url": "./assets/storage/originals/tsukimi-pot.glb",
+    "width": 0.29,
+    "rotation": 20,
+    "elevation": 0.32,
+    "display": "tabletop"
   }
 ]
